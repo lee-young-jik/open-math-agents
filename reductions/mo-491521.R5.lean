@@ -17,7 +17,12 @@ def H1 : Prop :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d ∧ k < jumps x)).card
   ∀ (n d : ℕ), 3 ≤ d → 2*d+2 < n → ∀ y : Fin n → Fin 2,
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
+    ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
+      (∀ a : Fin (n-1), ∃ b : Fin n,
+        b.val = a.val + (if a.val < i.val then 0 else 1) ∧ u a = y b) ∧
+      (∀ a : Fin (n-2), ∃ b : Fin n,
+        b.val = a.val + (if a.val < i.val then 0 else 2) ∧ v a = y b) ∧
       F (n-1) (2*d-3) d u + F (n-2) (2*(d-1)-3) (d-1) v + F n (2*d-3) d (fun _ => 1) ≤
         F n (2*d-3) d y + F (n-1) (2*d-3) d (fun _ => 1) +
           F (n-2) (2*(d-1)-3) (d-1) (fun _ => 1)
@@ -27,7 +32,12 @@ def H2 : Prop :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d ∧ k < jumps x)).card
   ∀ (n k d : ℕ), 2 ≤ k → k+4 ≤ 2*d → 2*d+1 < n → ∀ y : Fin n → Fin 2,
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
+    ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
+      (∀ a : Fin (n-1), ∃ b : Fin n,
+        b.val = a.val + (if a.val < i.val then 0 else 1) ∧ u a = y b) ∧
+      (∀ a : Fin (n-2), ∃ b : Fin n,
+        b.val = a.val + (if a.val < i.val then 0 else 2) ∧ v a = y b) ∧
       F (n-1) k d u + F (n-2) (k-2) (d-1) v + F n k d (fun _ => 1) ≤
         F n k d y + F (n-1) k d (fun _ => 1) + F (n-2) (k-2) (d-1) (fun _ => 1)
 
@@ -83,9 +93,11 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
           F n k d y + F (n-1) k d (fun _=>1) + F (n-2) (k-2) (d-1) (fun _=>1) := by
       by_cases hdiag : k=2*d-3
       · have he : n ≠ 2*d+2 := fun h => hb (Or.inr (Or.inr (Or.inr (Or.inl ⟨h,hdiag⟩))))
-        have h := diagonal n d (by omega) (by omega) y hf
+        obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) (by omega) y hf
+        refine ⟨u,v,?_⟩
         rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
-      · exact lower n k d (by omega) (by omega) (by omega) y hf
+      · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := lower n k d (by omega) (by omega) (by omega) y hf
+        exact ⟨u,v,h⟩
     obtain ⟨u,v,h⟩ := hstep
     have hU := (hiff _ _ _ u).mp (ih (n-1) (by omega) k d u (by omega) (by omega))
     have hV := (hiff _ _ _ v).mp (ih (n-2) (by omega) (k-2) (d-1) v (by omega) (by omega))
