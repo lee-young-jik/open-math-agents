@@ -9244,6 +9244,30 @@ end
 section
 open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
 
+private theorem terminal_radius_three_all {m : ℕ} (y : Word (m+1))
+    (hm : 6 ≤ m+1)
+    (hA : m+1-3 ≤
+      (univ.filter (fun x : Word (m+1) => hammingDist x y≤1 ∧ 3≤jumps x)).card +
+      (univ.filter (fun x : Word (m+1) => hammingDist x y=2 ∧ jumps x=3 ∧ x (Fin.last m)=1)).card) :
+    outsideBall (m+2) 3 3 (oneEndpoint y) +
+      outsideBall (m+1) 1 2 y +
+      outsideBall (m+3) 3 3 (fun _=>0) ≤
+    outsideBall (m+3) 3 3 (twoEndpoint y) +
+      outsideBall (m+2) 3 3 (fun _=>0) +
+      outsideBall (m+1) 1 2 (fun _=>0) := by
+  have hR := terminal_residual_decompose y 3 1
+  simp only [Nat.reduceAdd] at hR
+  have hY := endpoint_deletion_exact (k:=3) (d:=3) y (by decide) (by decide)
+  have hC := constant_endpoint_binomial m 3 (by decide) (by omega)
+  simp only [Nat.reduceSub,Nat.reduceMul,Nat.choose_one_right] at hC
+  change outsideBall (m+3) 3 3 (twoEndpoint y) =
+    outsideBall (m+2) 3 3 (oneEndpoint y) + outsideBall (m+1) 1 2 y + _ + _ at hY
+  omega
+end
+
+section
+open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
+
 private theorem outside_complement {n k d : ℕ} (y : Fin n → Fin 2) :
     outsideBall n k d (fun i => y i + 1) = outsideBall n k d y := by
   let E : (Fin n → Fin 2) ≃ (Fin n → Fin 2) :=
@@ -9267,12 +9291,16 @@ private theorem outside_complement {n k d : ℕ} (y : Fin n → Fin 2) :
 
 private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
     (hd : 3 ≤ d) (hn : 2*d+2 < m+3)
+    (hRadius : ∀ (m : ℕ) (y : Fin (m+1) → Fin 2), 6 ≤ m+1 →
+    m+1-3 ≤
+      (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y≤1 ∧ 3≤jumps x)).card +
+      (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y=2 ∧ jumps x=3 ∧ x (Fin.last m)=1)).card)
     (hpair : y ⟨m+1, by omega⟩ = y ⟨m+2, by omega⟩)
     (hjump : 4*d-8 ≤ jumps (fun i : Fin (m+1) => y ⟨i.val, by have := i.isLt; omega⟩) ∨
       (4 ≤ d ∧ 4*d-9 ≤ jumps (fun i : Fin (m+1) => y ⟨i.val, by have := i.isLt; omega⟩) ∧
         y ⟨m, by omega⟩ = y ⟨m+1, by omega⟩) ∨
       (∃ c : Fin 2, ∀ a : Fin (m+1), y ⟨a.val,by have := a.isLt; omega⟩=c) ∨
-      (d=3 ∧ jumps (fun a : Fin (m+1)=>y ⟨a.val,by have := a.isLt; omega⟩)=3)) :
+      (d=3)) :
     outsideBall (m+2) (2*d-3) d (fun i => y ⟨i.val, by have := i.isLt; omega⟩) +
       outsideBall (m+1) (2*(d-1)-3) (d-1) (fun i => y ⟨i.val, by have := i.isLt; omega⟩) +
       outsideBall (m+3) (2*d-3) d (fun _ => 1) ≤
@@ -9323,7 +9351,7 @@ private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
       outsideBall (m+3) (2*d-3) d (twoEndpoint x) +
       outsideBall (m+2) (2*d-3) d (fun _=>0) +
       outsideBall (m+1) (2*(d-1)-3) (d-1) (fun _=>0) := by
-    rcases hjump with h | ⟨hD,hJ,hFlat⟩ | ⟨c,hc⟩ | ⟨hD,hJ⟩
+    rcases hjump with h | ⟨hD,hJ,hFlat⟩ | ⟨c,hc⟩ | hD
     · exact endpoint_pair_high_comparison x hd (by omega)
         (Or.inr ⟨by by_cases hD : 4 ≤ d; exact Or.inl hD; exact Or.inr (by omega), by rw [hj]; exact h⟩)
     · have hx : x (Fin.last m) = 0 := by
@@ -9338,8 +9366,7 @@ private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
       rw [he]
       exact (constant_shortened_terminal_comparison m d (c+b) hd).le
     · subst d
-      have hJ' : jumps x=3 := by rw [hj]; exact hJ
-      exact terminal_radius_three_comparison x (by omega) hJ'
+      exact terminal_radius_three_all x (by omega) (hRadius m x (by omega))
   simpa only [h1,h2,hshift,hf,x] using hcomp
 
 private theorem endpoint_compare_r5_high {m k d : ℕ} (y : Fin (m+3) → Fin 2)
@@ -9686,11 +9713,11 @@ def H1 : Prop :=
     (¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3)))) →
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3)))) →
     (¬ (y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3)))) →
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3)))) →
     (¬ (∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
       let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
       let v : Fin ((p+1)+(q+1)) → Fin 2 :=
@@ -9737,10 +9764,14 @@ def H2 : Prop :=
         F n k d y + F (n-1) k d (fun _ => 1) + F (n-2) (k-2) (d-1) (fun _ => 1)
 
 def H3 : Prop :=
-  ∀ (n k d : ℕ) (y : Fin n → Fin 2), k ≤ n-1 → 2*d < n →
+  (∀ (n k d : ℕ) (y : Fin n → Fin 2), k ≤ n-1 → 2*d < n →
     (k ≤ 1 ∨ 2*d ≤ k+2 ∨ n=2*d+1 ∨ (n=2*d+2 ∧ k=2*d-3) ∨
       ¬ (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j)) →
-    volume n k d y ≤ volume n k d (fun _ => 1)
+    volume n k d y ≤ volume n k d (fun _ => 1)) ∧
+  (∀ (m : ℕ) (y : Fin (m+1) → Fin 2), 6 ≤ m+1 →
+    m+1-3 ≤
+      (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y≤1 ∧ 3≤jumps x)).card +
+      (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y=2 ∧ jumps x=3 ∧ x (Fin.last m)=1)).card)
 
 set_option maxHeartbeats 800000 in
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
@@ -9779,7 +9810,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
     intro k d y hk hd
     by_cases hb : k ≤ 1 ∨ 2*d ≤ k+2 ∨ n=2*d+1 ∨ (n=2*d+2 ∧ k=2*d-3) ∨
         ¬ (∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j)
-    · exact boundary n k d y hk hd hb
+    · exact boundary.1 n k d y hk hd hb
     have hf : ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j := by tauto
     have hs1 : ¬ k ≤ 1 := fun h => hb (Or.inl h)
     have hs2 : ¬ 2*d ≤ k+2 := fun h => hb (Or.inr (Or.inl h))
@@ -9793,20 +9824,20 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
         by_cases hl : y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3))
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3))
         · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
           have hD : 3 ≤ d := by omega
-          have e := R5Endpoint.endpoint_compare_r5 y hD hn' hl.1 hl.2
+          have e := R5Endpoint.endpoint_compare_r5 y hD hn' boundary.2 hl.1 hl.2
           rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
           exact ⟨_,_,e⟩
         · by_cases hleft : y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3))
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3))
           · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
             let z : Fin (m+3) → Fin 2 := fun i => y i.rev
             have hD : 3 ≤ d := by omega
-            have e := R5Endpoint.endpoint_compare_r5 z hD hn' hleft.1 hleft.2
+            have e := R5Endpoint.endpoint_compare_r5 z hD hn' boundary.2 hleft.1 hleft.2
             have e' := R5Endpoint.transfer_left_delete y e
             rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
             exact ⟨_,_,e'⟩
