@@ -4,7 +4,8 @@ import Mathlib
 /-!
 The local edge exchange can be proved when the center is fully alternating,
 when at most two units of transition reduction are available to spare,
-and when the upper cutoff is even and the spare reduction is three.
+and when the spare reduction is three and the cutoff is even, the
+changing edges are isolated, or an alternating block has two flat guards.
 The remaining comparisons distinguish whether the center exceeds the cutoff.
 
 The alternating count comparison follows @Ho2ru's note of 2026-12-06T01:12Z.
@@ -3057,7 +3058,8 @@ private def PairWitness {n : ℕ} (k d : ℕ) (y : Word (n+1)) : Prop :=
 private theorem witness_of_interval {n a b : ℕ} (k d : ℕ) (y : Word (n+1))
     (hab : a < b) (hbn : b < n) (hfull : ∀ i, a ≤ i → i ≤ b → changesAt y i)
     (hl : 0 < a → ¬ changesAt y (a-1)) (hr : ¬ changesAt y (b+1))
-    (hend : 0 < a ∨ b+1 < n) (hdef : k+2*d ≤ jumps y+2) :
+    (hend : 0 < a ∨ b+1 < n)
+    (hdef : k+2*d ≤ jumps y+2 ∨ (0 < a ∧ b+1 < n ∧ k+2*d ≤ jumps y+3)) :
     PairWitness k d y := by
   obtain ⟨m, hm⟩ : ∃ m, b=a+1+m := ⟨b-a-1,by omega⟩
   subst b
@@ -3102,7 +3104,10 @@ private theorem witness_of_interval {n a b : ℕ} (k d : ℕ) (y : Word (n+1))
   have hbound : k+2*d < jumps (joinThree xL xM xR)+guardCost a+guardCost r := by
     rw [hjoin]
     unfold guardCost
-    split <;> split <;> omega
+    rcases hdef with hsmall | ⟨ha,hb,hthree⟩
+    · split <;> split <;> omega
+    · simp only [if_neg (by omega : a ≠ 0), if_neg (by omega : r ≠ 0)]
+      omega
   rw [← hjoin]
   exact guarded_R2_witness k d xL xM xR hleft hright hfleft hfright halt hbound
 
@@ -3112,7 +3117,7 @@ theorem nonalternating_adjacent_witness {n : ℕ} (k d : ℕ) (y : Word (n+1))
     (hdef : k+2*d ≤ jumps y+2) : PairWitness k d y := by
   obtain ⟨a,b,hab,hbn,hfull,hl,hr⟩ := maximal_interval (changesAt y) n
     (fun i ⟨j,he,_⟩ => he ▸ j.isLt) hadj
-  apply witness_of_interval k d y hab hbn hfull hl hr _ hdef
+  apply witness_of_interval k d y hab hbn hfull hl hr _ (Or.inl hdef)
   obtain ⟨j,hjn,hj⟩ := hflat
   by_contra! hn
   exact hj (hfull j (by omega) (by omega))
@@ -3743,6 +3748,11 @@ def H1 : Prop := ∀ (m k d : ℕ) (y : Fin (m+1) → Fin 2),
     k≠m-1 → ¬(k=2 ∧ m+1=2*(d+1) ∧ hammingDist (fun _=>0) y=d+1) →
     k < jumps y → jumps y+2 < k+2*d → (k%2=0 → jumps y+3 < k+2*d) →
     (∃ a : Fin m, y a.castSucc = y a.succ) →
+    (jumps y+3 < k+2*d ∨ (∃ i j : Fin m, i.succ = j.castSucc ∧
+      y i.castSucc ≠ y i.succ ∧ y j.castSucc ≠ y j.succ)) →
+    (jumps y+3 < k+2*d ∨ ¬(∃ a b : Fin m, a.val+2 < b.val ∧
+      y a.castSucc = y a.succ ∧ y b.castSucc = y b.succ ∧
+      ∀ i : Fin m, a < i → i < b → y i.castSucc ≠ y i.succ)) →
     ∃ S : Finset (Fin m), 0 < S.card ∧ S.card ≤ 2 ∧
       (∀ i ∈ S, y i.castSucc ≠ y i.succ) ∧ ∃ t : Fin (m+1) → Fin 2,
         (∀ i : Fin m, t i.castSucc ≠ t i.succ ↔ i ∈ S) ∧
@@ -3833,9 +3843,42 @@ theorem main : H1 → H2 → OMA.R_mo_491521_R2_H2_R1.H2 := by
   have hflat : ∃ a : Fin m, y a.castSucc = y a.succ := by
     push Not at halt
     exact halt
+  let adjacent : Prop := ∃ i j : Fin m, i.succ = j.castSucc ∧
+    y i.castSucc ≠ y i.succ ∧ y j.castSucc ≠ y j.succ
+  let flanked : Prop := ∃ a b : Fin m, a.val+2 < b.val ∧
+    y a.castSucc = y a.succ ∧ y b.castSucc = y b.succ ∧
+    ∀ i : Fin m, a < i → i < b → y i.castSucc ≠ y i.succ
+  by_cases hfar : jumps y+3 < k+2*d
+  swap
+  · by_cases hadj : adjacent
+    swap
+    · have noadj (a : ℕ) : ¬ (RunCounts.changesAt y a ∧ RunCounts.changesAt y (a+1)) := by
+        rintro ⟨⟨i,hi,hy⟩,j,hj,hy'⟩
+        exact hadj ⟨i,j,Fin.ext (by change i.val+1=j.val; omega),hy,hy'⟩
+      exact from_short (RunCounts.PairWitness.short
+        (RunCounts.isolated_changes_witness k d y noadj (by omega) (by omega)))
+    by_cases hflanked : flanked
+    · obtain ⟨a,b,hab,ha,hb,hin⟩ := hflanked
+      have hfull (q : ℕ) (hl : a.val+1 ≤ q) (hr : q ≤ b.val-1) : RunCounts.changesAt y q := by
+        let i : Fin m := ⟨q,by have := b.isLt; omega⟩
+        exact ⟨i,rfl,hin i (by change a.val<q; omega) (by change q<b.val; omega)⟩
+      have hal : ¬ RunCounts.changesAt y (a.val+1-1) := by
+        simpa only [Nat.add_sub_cancel] using (mt (RunCounts.changesAt_iff y a).1 (not_not_intro ha))
+      have hbr : ¬ RunCounts.changesAt y (b.val-1+1) := by
+        have heq : b.val-1+1 = b.val := by omega
+        rw [heq]
+        exact mt (RunCounts.changesAt_iff y b).1 (not_not_intro hb)
+      exact from_short (RunCounts.PairWitness.short
+        (RunCounts.witness_of_interval k d y (a:=a.val+1) (b:=b.val-1)
+          (by omega) (by have := b.isLt; omega) hfull (fun _ => hal) hbr
+          (Or.inl (by omega)) (Or.inr ⟨by omega,by have := b.isLt; omega,by omega⟩)))
+    by_cases hc : k < jumps y
+    · exact outside m k d y hkm hd hdMid hj hp htop hbalanced hc (by omega)
+        (fun he => by by_contra hn; exact heven ⟨he,by omega⟩) hflat (Or.inr hadj) (Or.inr hflanked)
+    · exact inside m k d y (by omega) hd hdMid hj hp htop hbalanced (by omega) (by omega) hflat
   by_cases hc : k < jumps y
   · exact outside m k d y hkm hd hdMid hj hp htop hbalanced hc (by omega)
-      (fun he => by by_contra hn; exact heven ⟨he,by omega⟩) hflat
+      (fun he => hfar) hflat (Or.inl hfar) (Or.inl hfar)
   · exact inside m k d y (by omega) hd hdMid hj hp htop hbalanced (by omega) (by omega) hflat
 
 end OMA.R_mo_491521_R2_H2_R1_H2_R1
