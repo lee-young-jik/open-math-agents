@@ -11412,9 +11412,12 @@ namespace ThirdDiagonal
 open Finset OMA.S_mo_491521 R5Endpoint R5Endpoint.RunCounts R5Endpoint.RunCounts.Deletion R5Endpoint.InteriorTransfer
 
 private def lowRange (n d J : ℕ) : Prop :=
-  2 ≤ J ∧ J ≤ 3 ∧
+  (2 ≤ J ∧ J ≤ 3 ∧
     ((d-2=2 ∧ (if J=2 then 5 else 33)+6 ≤ n) ∨
-     (3≤d-2 ∧ (d-2)+4+2*(if J=2 then 17 else 32)*(d-2)+2*(d-2)*(d-2) ≤ n))
+     (3≤d-2 ∧ (d-2)+4+2*(if J=2 then 17 else 32)*(d-2)+2*(d-2)*(d-2) ≤ n))) ∨
+    (d=4 ∧ J=3 ∧ 30 ≤ n) ∨
+    (d=4 ∧ J=4 ∧ 26 ≤ n) ∨
+    (d=4 ∧ J=5 ∧ 31 ≤ n)
 
 private def resolvedRanges (n d J : ℕ) : Prop :=
   (((12 ≤ d ∧ (J=4*d-9 ∨ J=4*d-10)) ∨ longSparseCenter n d J) ∨ longGuardedCenter n d J) ∨
@@ -11817,7 +11820,7 @@ def H3 : Prop :=
       (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y≤1 ∧ 3≤jumps x)).card +
       (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y=2 ∧ jumps x=3 ∧ x (Fin.last m)=1)).card)
 
-/-- The covered centers with two or three transitions in the diagonal comparison. -/
+/-- The covered centers with few transitions in the diagonal comparison. -/
 def H4 : Prop :=
   ∀ (n d : ℕ) (y : Fin n → Fin 2), 4 ≤ d →
     ThirdDiagonal.lowRange n d (jumps y) → ThirdDiagonal.DiagonalStep d y

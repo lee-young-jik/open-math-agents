@@ -3645,6 +3645,876 @@ theorem r5_h1_exact_low_guarded {n d : ℕ} (y : Word n) (hd : 4 ≤ d)
 
 end ThirdDiagonal
 
+open Finset OMA.S_mo_491521 _root_.H1Aux.R5Endpoint _root_.H1Aux.R5Endpoint.RunCounts
+open _root_.H1Aux.R5Endpoint.R5PathEdges _root_.H1Aux.R5Endpoint.RunCounts.Deletion
+namespace R5Endpoint.RunCounts.Deletion
+theorem tight_low_transition_isolated_loss {m r : ℕ} (hr : 2 ≤ r) (hn : r+2 ≤ m+1)
+    (y : Word (m+1)) (hJ : 2 ≤ jumps y)
+    (a b : Fin (m+1)) (ha : a∉leftChanges y∪rightChanges y)
+    (hb : b∉leftChanges y∪rightChanges y) :
+    (univ.filter fun x : Word (m+1) =>
+      x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1).card ≤
+      (twoChangeSites y).card*(m+1-r-2).choose (r-1) +
+        (2*jumps y+2-2*(twoChangeSites y).card).choose 2*(m+1-2).choose (r-2) := by
+  classical
+  let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let D := twoChangeSites y
+  let T := S \ D
+  let A (i : Fin (m+1)) := univ.filter fun x : Word (m+1) =>
+    x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧ x i=1
+  let B (P : Finset (Fin (m+1))) := pinned r P
+  have hA (i : Fin (m+1)) (hi : i∈D) : (A i).card≤(m+1-r-2).choose (r-1) := by
+    obtain ⟨hl,hr'⟩ := mem_inter.mp hi
+    have hL : i.val≠0 := fun h => zero_not_leftChanges y ((Fin.ext h : i=0) ▸ hl)
+    have hR : i.val≠m := fun h => last_not_rightChanges y ((Fin.ext h : i=Fin.last m) ▸ hr')
+    exact isolated_single_site_card hr hn i (by omega) (by have := i.isLt; omega)
+  have hB (P : Finset (Fin (m+1))) (hp : P∈T.powersetCard 2) :
+      (B P).card≤(m+1-2).choose (r-2) := by
+    have hh := pinned_card (w:=r) P
+    rw [(mem_powersetCard.mp hp).2,if_pos hr] at hh
+    exact hh
+  have hDS : D ⊆ S := by
+    intro i hi
+    exact mem_union_left _ (mem_union_left _ (mem_inter.mp hi).1)
+  have hT : T.card ≤ 2*jumps y+2-2*D.card := by
+    rw [show T=S\D from rfl,card_sdiff_of_subset hDS]
+    have hS := guarded_mark_card y a b
+    unfold LowTransition.markCap at hS
+    change S.card ≤ 2*jumps y+2-D.card at hS
+    omega
+  have inc : (univ.filter fun x : Word (m+1) =>
+      x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1) ⊆
+        D.biUnion A ∪ (T.powersetCard 2).biUnion B := by
+    intro x hx
+    obtain ⟨_,h0,hW,hJx,hf⟩ := mem_filter.mp hx
+    by_cases hxD : ∃ i ∈ D, x i ≠ 0
+    · obtain ⟨i,hi,hix⟩ := hxD
+      have hi1 : x i=1 := Fin.ext (by have := (x i).isLt; have h : (x i).val≠0 := fun h => hix (Fin.ext h); omega)
+      exact mem_union_left _ (mem_biUnion.mpr ⟨i,hi,mem_filter.mpr ⟨mem_univ _,h0,hW,hJx,hi1⟩⟩)
+    rcases low_transition_failure x y hJ hJx a b ha hb hf with hm | ⟨i,hi,hix⟩
+    · obtain ⟨P,hSub,hP⟩ := exists_subset_card_eq hm
+      have hPS : P⊆T := by
+        intro i hi
+        have mem := mem_filter.mp (hSub hi)
+        exact mem_sdiff.mpr ⟨mem.1,fun hd => hxD ⟨i,hd,mem.2⟩⟩
+      apply mem_union_right _
+      exact mem_biUnion.mpr ⟨P,mem_powersetCard.mpr ⟨hPS,hP⟩,
+        mem_filter.mpr ⟨mem_univ _,hW,fun i hi => (mem_filter.mp (hSub hi)).2⟩⟩
+    · exact (hxD ⟨i,hi,hix⟩).elim
+  have hLeft := card_biUnion_le_card_mul D A _ hA
+  have hPc : (T.powersetCard 2).card≤(2*jumps y+2-2*D.card).choose 2 := by
+    rw [card_powersetCard]
+    exact Nat.choose_le_choose 2 hT
+  have hRight := (card_biUnion_le_card_mul (T.powersetCard 2) B _ hB).trans (Nat.mul_le_mul_right _ hPc)
+  exact (card_le_card inc).trans ((card_union_le _ _).trans (Nat.add_le_add hLeft hRight))
+
+theorem tight_three_guarded_shell {m r : ℕ} (y : Word (m+1))
+    (hr2 : r=2) (hLen : 28 ≤ m+1) (hJ : jumps y=3)
+    (a b : Fin (m+1)) (za : y a=0) (zb : y b=0)
+    (ha : a∉leftChanges y∪rightChanges y) (hb : b∉leftChanges y∪rightChanges y)
+    :
+    (m+1-r-2).choose r ≤ (univ.filter fun x : Word (m+1) =>
+      hammingDist x y ≤ r ∧ 2*r+1 < jumps x + (if x a=0 ∧ x b=0 then 2 else 0)).card := by
+  classical
+  have hr : 2 ≤ r := by omega
+  let C := (m+1-r-2).choose r
+  let P := (m+1-r-2).choose (r-1)
+  let K := (m+1-2).choose (r-2)
+  let W (x : Word (m+1)) := hammingDist x (fun _=>0)
+  let bonus (x : Word (m+1)) : ℕ := if x a=0 ∧ x b=0 then 2 else 0
+  let E : Word (m+1) ≃ Word (m+1) :=
+    ⟨fun e i=>e i+y i, fun x i=>x i-y i,
+      by intro x; funext i; simp, by intro x; funext i; simp⟩
+  let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let D := (twoChangeSites y).card
+  let M := LowTransition.markCap (jumps y) D
+  let L := 2*jumps y+2-2*D
+  have hD : D ≤ 2 := (double_card_bound y (by omega)).trans (by omega)
+  let Q := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x=2*r
+  let A := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x+2=2*r
+  let I := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r-1 ∧ jumps x+2=2*r
+  let good (x : Word (m+1)) : Prop := 2*r+1 < jumps (E x)+bonus (E x)
+  let clean (x : Word (m+1)) : Prop := ∀ i∈S, x i=0
+  let G := Q.filter good
+  let U := A.filter clean
+  let V := I.filter clean
+  have hP := Nat.choose_le_choose (r-1) (show m+1-r-2 ≤ m+1-r-1 by omega)
+  have hQ : Q.card=C+P := by
+    have hx := card_project_run_class m (m+1-r) r (r+1) r 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr rfl)
+    have hsets : Q = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r ∧ jumps x+1=(r+1)+r) := by
+      ext x
+      simp only [Q,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx]
+    simp only [Nat.add_sub_cancel,Nat.choose_self,Nat.mul_one,C,P]
+    have he := Nat.choose_succ_succ (m+1-r-2) (r-1)
+    rw [Nat.succ_eq_add_one,Nat.succ_eq_add_one,show m+1-r-2+1=m+1-r-1 by omega,
+      show r-1+1=r by omega] at he
+    exact he.trans (Nat.add_comm _ _)
+  have hA : (r-1)*P ≤ A.card := by
+    have hx := card_project_run_class m (m+1-r) r r (r-1) 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr (by omega))
+    have hsets : A = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r ∧ jumps x+1=r+(r-1)) := by
+      ext x
+      simp only [A,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx,show r-1-1=r-2 by omega,
+      show (r-1).choose (r-2)=r-1 by
+        simpa only [show r-2+1=r-1 by omega] using Nat.choose_succ_self_right (r-2)]
+    rw [Nat.mul_comm (r-1) P]
+    exact Nat.mul_le_mul_right (r-1) hP
+  have hI : P ≤ I.card := by
+    have hx := card_project_run_class m (m+1-(r-1)) (r-1) r (r-1) 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr (by omega))
+    have hsets : I = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r-1 ∧ jumps x+1=r+(r-1)) := by
+      ext x
+      simp only [I,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx,Nat.choose_self,Nat.mul_one]
+    exact Nat.choose_le_choose _ (by omega)
+  have hS : S.card ≤ M := guarded_mark_card y a b
+  have hOuter : C+P ≤ G.card+D*P+L.choose 2*K := by
+    have hLoss := tight_low_transition_isolated_loss hr (by omega) y (by omega) a b ha hb
+    have ht := card_filter_add_card_filter_not (s:=Q) good
+    change G.card + (Q.filter fun x => ¬good x).card = Q.card at ht
+    have he : (Q.filter fun x => ¬good x) =
+      univ.filter (fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x=2*r ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1) := by
+      ext x
+      simp only [Q,mem_filter,mem_univ,true_and,good,E,Equiv.coe_fn_mk,bonus,za,zb,add_zero,not_lt]
+      tauto
+    rw [he,hQ] at ht
+    dsimp only [W] at ht
+    change _ ≤ D*P+L.choose 2*K at hLoss
+    omega
+  have hAdjacent (i : Fin (m+1)) :
+      (A.filter fun x => x i≠0).card ≤ 2*K+(if 3 ≤ r then m*(m+1-3).choose (r-3) else 0) := by
+    simpa only [A,filter_filter,and_assoc,W,K] using adjacent_layer_one_mark i hr
+  have hInner (i : Fin (m+1)) : (I.filter fun x => x i≠0).card≤(m+1-1).choose (r-2) := by
+    have hpin := pinned_card (w:=r-1) ({i} : Finset (Fin (m+1)))
+    rw [card_singleton,if_pos (show 1 ≤ r-1 by omega),show r-1-1=r-2 by omega] at hpin
+    refine (card_le_card ?_).trans hpin
+    intro x hx
+    obtain ⟨hx,hi⟩ := mem_filter.mp hx
+    exact mem_filter.mpr ⟨mem_univ _,(mem_filter.mp hx).2.2.1,
+      fun j hj => mem_singleton.mp hj ▸ hi⟩
+  have hPay : C ≤ G.card+U.card+V.card := by
+    subst r
+    have ha' := unmarked_layer A S 2 (fun i _ => by
+      have hi := hAdjacent i
+      simpa [K] using hi)
+    have hi' := unmarked_layer I S 1 (fun i _ => by simpa using hInner i)
+    change A.card ≤ U.card+S.card*2 at ha'
+    change I.card ≤ V.card+S.card*1 at hi'
+    have hSM := Nat.mul_le_mul_right 2 hS
+    have hOuter' : C+P ≤ G.card+D*P+L.choose 2 := by simpa [K] using hOuter
+    have hA' : P ≤ A.card := by simpa using hA
+    have hpBound : 24 ≤ P := by simp [P,Nat.choose_one_right]; omega
+    have coeff (a : Nat) (ha : a ≤ 2) :
+        (8-2*a).choose 2+3*(8-a)≤(3-a)*24 := by
+      interval_cases a <;> decide
+    have hCost : L.choose 2+3*M ≤ (3-D)*P := by
+      dsimp only [L, M, LowTransition.markCap]
+      rw [hJ]
+      exact (coeff D hD).trans (Nat.mul_le_mul_left _ hpBound)
+    have hsum : (3-D)*P+D*P=3*P := by
+      rw [← Nat.add_mul, Nat.sub_add_cancel (show D ≤ 3 by omega)]
+    omega
+  have hGU : Disjoint G U := by
+    apply disjoint_left.mpr
+    intro x hg hu
+    have hg' := (mem_filter.mp (mem_filter.mp hg).1).2.2.2
+    have hu' := (mem_filter.mp (mem_filter.mp hu).1).2.2.2
+    omega
+  have hGUV : Disjoint (G∪U) V := by
+    apply disjoint_left.mpr
+    intro x hgu hv
+    have hv' := (mem_filter.mp (mem_filter.mp hv).1).2.2.1
+    rcases mem_union.mp hgu with hg|hu
+    · have hg' := (mem_filter.mp (mem_filter.mp hg).1).2.2.1
+      omega
+    · have hu' := (mem_filter.mp (mem_filter.mp hu).1).2.2.1
+      omega
+  have ht (x : Word (m+1)) (hx : clean x) (hj : jumps x+2=2*r) : good x := by
+    have hmain := add_unmarked_jumps y x (fun i hi => hx i (mem_union_left _ hi))
+    have hxa : x a=0 := hx a (by simp [S])
+    have hxb : x b=0 := hx b (by simp [S])
+    change 2*r+1 < jumps (E x)+bonus (E x)
+    change jumps (E x)=_ at hmain
+    have ha' : E x a=0 := by simp [E,hxa,za]
+    have hb' : E x b=0 := by simp [E,hxb,zb]
+    simp only [bonus,ha',hb',true_and,if_true]
+    omega
+  rw [←card_union_of_disjoint hGU,←card_union_of_disjoint hGUV] at hPay
+  apply hPay.trans
+  refine card_le_card_of_injOn E (fun x hx => ?_) E.injective.injOn
+  have h : W x ≤ r ∧ good x := by
+    rcases mem_union.mp hx with hx|hx
+    · rcases mem_union.mp hx with hg|hu
+      · have hg' := mem_filter.mp hg
+        exact ⟨(mem_filter.mp hg'.1).2.2.1.le,hg'.2⟩
+      · have hu' := mem_filter.mp hu
+        obtain ⟨_,_,hw,hj⟩ := mem_filter.mp hu'.1
+        exact ⟨hw.le,ht x hu'.2 hj⟩
+    · have hv := mem_filter.mp hx
+      obtain ⟨_,_,hw,hj⟩ := mem_filter.mp hv.1
+      exact ⟨by rw [hw]; omega,ht x hv.2 hj⟩
+  have he := hammingDist_comp (x:=x) (y:=fun _ => (0:Fin 2))
+    (fun i b => b+y i) (fun _ _ _ h => add_right_cancel h)
+  have hdist : hammingDist (E x) y = W x := by
+    simpa only [E,Equiv.coe_fn_mk,W,zero_add] using he
+  exact mem_filter.mpr ⟨mem_univ _,hdist ▸ h.1,h.2⟩
+
+private theorem tight_three_long_interior {p q d : ℕ} (y : Sides p q)
+    (hd : 4 ≤ d) (hd4 : d=4) (hJ : jumps (glue y)=3)
+    (hN : 30≤(p+1)+(q+1)+2)
+    (za : y.1 (Fin.last p)=0) (zb : y.2 0=0)
+    (ha : (Fin.last p).castAdd (q+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y))
+    (hb : (0 : Fin (q+1)).natAdd (p+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y)) :
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
+    outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
+      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) := by
+  have hRoom : d≤(p+1)+(q+1) := by omega
+  let E : Sides p q ≃ Word ((p+1)+(q+1)) := appendChoice (p+1) (q+1)
+  let a := (Fin.last p).castAdd (q+1)
+  let b := (0 : Fin (q+1)).natAdd (p+1)
+  have hza : glue y a=0 := by simpa [glue,a] using za
+  have hzb : glue y b=0 := by simpa [glue,b] using zb
+  have h := tight_three_guarded_shell (m:=p+1+q) (r:=d-2) (glue y)
+    (by omega) (by omega) hJ a b hza hzb ha hb
+
+  rw [show p+1+q+1-(d-2)-2=((p+1)+(q+1))-d by omega] at h
+  have hR : (((p+1)+(q+1))-d).choose (d-2) ≤ interiorResidual y (2*d-3) d := by
+    apply h.trans
+    rw [card_filter]
+    let counted (i : Word ((p+1)+(q+1))) : ℕ :=
+      if hammingDist i (glue y)≤d-2 ∧ 2*(d-2)+1 < jumps i+(if i a=0 ∧ i b=0 then 2 else 0)
+      then 1 else 0
+    change (∑ i, counted i) ≤ _
+    rw [← E.sum_comp counted]
+    unfold interiorResidual
+    apply sum_le_sum
+    intro x _
+    change (if hammingDist (glue x) (glue y)≤d-2 ∧
+        2*(d-2)+1 < jumps (glue x)+(if glue x a=0 ∧ glue x b=0 then 2 else 0)
+      then 1 else 0) ≤ _
+    by_cases hx : hammingDist (glue x) (glue y)≤d-2 ∧
+        2*(d-2)+1 < jumps (glue x)+(if glue x a=0 ∧ glue x b=0 then 2 else 0)
+    · rw [if_pos hx]
+      have hhpost := hx.2
+      simp only [a,b,glue,Fin.append_left,Fin.append_right] at hhpost
+      have score := seam_score (x.1 (Fin.last p)) (x.2 0) (jumps (glue x))
+        (hammingDist (glue x) (glue y)) (d-2) hx.1 hhpost
+      rw [show 2*(d-2)+1=2*d-3 by omega,show d-2+2=d by omega] at score
+      exact score.trans (Nat.le_add_right _ _)
+    · rw [if_neg hx]
+      exact Nat.zero_le _
+  exact interior_comparison_of_residual y (by omega) hRoom hR
+
+end R5Endpoint.RunCounts.Deletion
+namespace ThirdDiagonal
+open _root_.H1Aux.R5Endpoint.InteriorTransfer
+theorem r5_radius_four_three_jumps_long {n d : ℕ} (y : Word n) (hd : 4 ≤ d)
+    (hd4 : d=4) (hJ : jumps y=3) (hN : 30 ≤ n) : ExactDiagonalStep d y := by
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
+  obtain ⟨a,hA,hs⟩ := six_equal_of_long y (by omega)
+  let p := a+1
+  let q := m-(a+4)
+  have hq : 1 ≤ q := by dsimp [q]; omega
+  have hn : m+1=(p+1)+2+(q+1) := by dsimp [p,q]; omega
+  let z : Word ((p+1)+2+(q+1)) := fun i => y (i.cast hn.symm)
+  have eq (t : Fin 5) :
+      z ⟨a+t.val,by have := t.isLt; omega⟩ = z ⟨a+t.val+1,by have := t.isLt; omega⟩ := hs t
+  have h0 := eq ⟨0,by decide⟩
+  have h1 := eq ⟨1,by decide⟩
+  have h2 := eq ⟨2,by decide⟩
+  have h3 := eq ⟨3,by decide⟩
+  have h4 := eq ⟨4,by decide⟩
+  have hp : z ⟨p+1,by omega⟩=z ⟨p+2,by omega⟩ := h2
+  apply exact_step_cast hn y
+  refine exact_from_cut (a:=(p+1)+1+(q+1)) (b:=(p+1)+(q+1))
+    z ⟨p+1,by omega⟩ ⟨p+2,by omega⟩ rfl hp (by omega) (by omega) ?_
+  apply extend_pair (k:=2*d-3) (k':=2*(d-1)-3) (d:=d) z hp
+  intro sides hGlue
+  let v : Word ((p+1)+(q+1)) := cutWord z (p+1) 2 (by omega)
+  have hv := FlatPairSelection.trim_count z hp
+  have hflat : z ⟨p,by omega⟩=z ⟨p+1,by omega⟩ := h1
+  have htrim : jumps z = jumps v := by
+    change jumps z = jumps v + _ at hv
+    simpa only [hflat,ne_eq,not_true_eq_false,false_and,if_false,Nat.add_zero] using hv
+  have hZ : jumps z=jumps y := jumps_cast hn.symm y
+  have further : jumps (glue sides)=jumps y := by
+    rw [←hZ,htrim,funext hGlue]
+    unfold jumps
+    have preserve (b c t : Fin 2) : b+t≠c+t ↔ b≠c := by simp
+    simp only [preserve]
+    rfl
+  let cut₀ : Fin (p+1+q) := ⟨a,by omega⟩
+  let cut₁ : Fin (p+1+q) := ⟨a+1,by omega⟩
+  let cut₂ : Fin (p+1+q) := ⟨a+2,by omega⟩
+  have same (i : Fin ((p+1)+(q+1))) (hi : a ≤ i.val) (hj : i.val ≤ a+3) : glue sides i=0 := by
+    rw [hGlue]
+    have he : cutWord z (p+1) 2 (by omega) i=z ⟨a+2,by omega⟩ := by
+      have choices : i.val=a ∨ i.val=a+1 ∨ i.val=a+2 ∨ i.val=a+3 := by omega
+      rcases choices with hh|hh|hh|hh
+      · have h : i=⟨a,by omega⟩ := Fin.ext hh
+        rw [h]
+        simpa [cutWord,p,show a < a+1+1 by omega] using h0.trans h1
+      · have h : i=⟨a+1,by omega⟩ := Fin.ext hh
+        rw [h]
+        simpa [cutWord,p,show a+1 < a+1+1 by omega] using h1
+      · have h : i=⟨a+2,by omega⟩ := Fin.ext hh
+        rw [h]
+        have hde : z ⟨a+4,by omega⟩=z ⟨a+2,by omega⟩ := h3.symm.trans h2.symm
+        simpa [cutWord,p] using hde
+      · have h : i=⟨a+3,by omega⟩ := Fin.ext hh
+        rw [h]
+        have hde : z ⟨a+5,by omega⟩=z ⟨a+2,by omega⟩ := h4.symm.trans (h3.symm.trans h2.symm)
+        simpa [cutWord,p,Nat.add_assoc] using hde
+    rw [he]
+    have h (b : Fin 2) : b+b=0 := by fin_cases b <;> decide
+    exact h _
+  have leftEq : (Fin.last p).castAdd (q+1)=cut₀.succ := Fin.ext rfl
+  have rightEq : (0 : Fin (q+1)).natAdd (p+1)=cut₁.succ := Fin.ext rfl
+  have zL : glue sides cut₀.succ=0 := same _ (by change a ≤ a+1; omega) (by change a+1 ≤ a+3; omega)
+  have zR : glue sides cut₁.succ=0 := same _ (by change a ≤ a+2; omega) (by change a+2 ≤ a+3; omega)
+  have q0 : glue sides cut₀.castSucc=0 := same _ (by change a ≤ a; omega) (by change a ≤ a+3; omega)
+  have q1 : glue sides cut₁.castSucc=0 := zL
+  have q2 : glue sides cut₂.castSucc=0 := zR
+  have q3 : glue sides cut₂.succ=0 := same _ (by change a ≤ a+3; omega) (by change a+3 ≤ a+3; omega)
+  apply tight_three_long_interior sides hd hd4 (further.trans hJ) (by dsimp [p,q]; omega)
+  · simpa only [←leftEq, glue, Fin.append_left] using zL
+  · simpa only [←rightEq, glue, Fin.append_right] using zR
+  · rw [leftEq]
+    exact flat_guard _ cut₀ cut₁ rfl (q0.trans zL.symm) (q1.trans zR.symm)
+  · rw [rightEq]
+    exact flat_guard _ cut₁ cut₂ rfl (q1.trans zR.symm) (q2.trans q3.symm)
+
+end ThirdDiagonal
+open Finset OMA.S_mo_491521 _root_.H1Aux.R5Endpoint
+open _root_.H1Aux.R5Endpoint.RunCounts _root_.H1Aux.R5Endpoint.R5PathEdges
+open _root_.H1Aux.R5Endpoint.RunCounts.Deletion
+
+namespace HighMarkedShell
+
+/-- Each marked error can cancel at most two changing path edges. -/
+theorem cancelled_le_twice_marked {m : ℕ} (x y : Word (m+1)) :
+    (univ.filter (fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ)).card ≤ 2*((leftChanges y ∪ rightChanges y).filter fun i => x i≠0).card := by
+  classical
+  let hit := univ.filter (fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ)
+  let W := (leftChanges y ∪ rightChanges y).filter (fun i => x i≠0)
+  have hR : (hit.filter fun i => x i.castSucc≠0).card ≤ W.card := by
+    refine card_le_card_of_injOn Fin.castSucc ?_ (Fin.castSucc_injective _).injOn
+    intro i hi
+    obtain ⟨h,hn⟩ := mem_filter.mp hi
+    have hc := (mem_filter.mp h).2.1
+    exact mem_filter.mpr ⟨mem_union_right _ ((mem_rightChanges y i).mpr hc),hn⟩
+  have hL : (hit.filter fun i => ¬ x i.castSucc≠0).card ≤ W.card := by
+    refine card_le_card_of_injOn Fin.succ ?_ (Fin.succ_injective _).injOn
+    intro i hi
+    obtain ⟨h,hn⟩ := mem_filter.mp hi
+    obtain ⟨hc,hx⟩ := (mem_filter.mp h).2
+    have he : x i.castSucc=0 := by simpa using hn
+    have hs : x i.succ≠0 := fun e => hx (he.trans e.symm)
+    exact mem_filter.mpr ⟨mem_union_left _ ((mem_leftChanges y i).mpr hc),hs⟩
+  have hp := card_filter_add_card_filter_not (s:=hit) (fun i => x i.castSucc≠0)
+  change hit.card ≤ 2*W.card
+  omega
+
+/-- For at least four center transitions, one marked error cannot spoil
+an isolated outer-shell word, including the case of a double-change site. -/
+theorem failure_requires_two_marks {m r : ℕ} (x y : Word (m+1))
+    (hJ : 4 ≤ jumps y) (hJx : jumps x=2*r)
+    (a b : Fin (m+1)) (ha : a∉leftChanges y∪rightChanges y)
+    (hb : b∉leftChanges y∪rightChanges y)
+    (hf : jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1) :
+    2 ≤ (((leftChanges y∪rightChanges y)∪{a,b}).filter fun i => x i≠0).card := by
+  classical
+  let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let T := S.filter fun i => x i≠0
+  let W := (leftChanges y∪rightChanges y).filter fun i => x i≠0
+  let hits := univ.filter fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ
+  have hCost := edge_cost (changeEdges y) y x (fun i => by simp [changeEdges])
+  rw [changeEdges_card,hJx] at hCost
+  have hhit : (∑ i : Fin m, if i∈changeEdges y ∧ x i.castSucc≠x i.succ then 1 else 0) =
+      hits.card := by
+    dsimp only [hits]
+    rw [card_filter]
+    simp only [changeEdges,mem_filter,mem_univ,true_and]
+  rw [hhit] at hCost
+  have hWT : W⊆T := by
+    intro i hi
+    exact mem_filter.mpr ⟨mem_union_left _ (mem_filter.mp hi).1,(mem_filter.mp hi).2⟩
+  change 2 ≤ T.card
+  by_contra! hT
+  have hW : W.card ≤ 1 := (card_le_card hWT).trans (by omega)
+  have hH := cancelled_le_twice_marked x y
+  change hits.card ≤ 2*W.card at hH
+  by_cases hz : x a=0 ∧ x b=0
+  · rw [if_pos hz] at hf
+    omega
+  · rw [if_neg hz] at hf
+    have oneMore (g : Fin (m+1)) (hg : g∈S) (hg' : g∉leftChanges y∪rightChanges y)
+        (hgne : x g≠0) : W.card < T.card :=
+      card_lt_card ((ssubset_iff_of_subset hWT).2
+        ⟨g,mem_filter.mpr ⟨hg,hgne⟩,fun h => hg' (mem_filter.mp h).1⟩)
+    rcases not_and_or.mp hz with h|h
+    · have ht := oneMore a (by simp [S]) ha h
+      omega
+    · have ht := oneMore b (by simp [S]) hb h
+      omega
+
+def doubleChangeSites {m : ℕ} (y : Word (m+1)) : Finset (Fin (m+1)) :=
+  leftChanges y ∩ rightChanges y
+
+/-- If no erroneous position is incident to two center transitions, assign each
+cancelled edge to its unique erroneous endpoint. This assignment is injective. -/
+theorem cancelled_le_marked_of_no_double {m : ℕ} (x y : Word (m+1))
+    (hDouble : ∀ i ∈ doubleChangeSites y, x i=0) :
+    (univ.filter (fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ)).card ≤
+      ((leftChanges y ∪ rightChanges y).filter fun i => x i≠0).card := by
+  classical
+  let hit := univ.filter (fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ)
+  let W := (leftChanges y ∪ rightChanges y).filter (fun i => x i≠0)
+  let charge (i : Fin m) : Fin (m+1) := if x i.castSucc≠0 then i.castSucc else i.succ
+  have charge_right (i : Fin m) (hi : i ∈ hit) (hx : x i.castSucc≠0) :
+      i.castSucc ∈ W ∧ i.castSucc ∈ rightChanges y :=
+    let hc := (mem_rightChanges y i).mpr (mem_filter.mp hi).2.1
+    ⟨mem_filter.mpr ⟨mem_union_right _ hc,hx⟩,hc⟩
+  have charge_left (i : Fin m) (hi : i ∈ hit) (hx : ¬x i.castSucc≠0) :
+      i.succ ∈ W ∧ i.succ ∈ leftChanges y := by
+    obtain ⟨hc,he⟩ := (mem_filter.mp hi).2
+    have hs : x i.succ≠0 := fun e => he ((not_ne_iff.mp hx).trans e.symm)
+    have hl := (mem_leftChanges y i).mpr hc
+    exact ⟨mem_filter.mpr ⟨mem_union_left _ hl,hs⟩,hl⟩
+  have no_overlap {i j : Fin m} (hi : i ∈ hit) (hj : j ∈ hit)
+      (hx : x i.castSucc≠0) (hy : ¬x j.castSucc≠0) :
+      i.castSucc≠j.succ := by
+    intro e
+    exact hx (hDouble _ (mem_inter.mpr ⟨e.symm ▸ (charge_left j hj hy).2,
+      (charge_right i hi hx).2⟩))
+  change hit.card ≤ W.card
+  refine card_le_card_of_injOn charge ?_ ?_
+  · intro i hi
+    change charge i ∈ W
+    by_cases hx : x i.castSucc≠0
+    · simpa only [charge,if_pos hx] using (charge_right i hi hx).1
+    · simpa only [charge,if_neg hx] using (charge_left i hi hx).1
+  · intro i hi j hj hEq
+    by_cases hx : x i.castSucc≠0 <;> by_cases hy : x j.castSucc≠0
+    · exact Fin.castSucc_injective _ (by simpa only [charge,if_pos hx,if_pos hy] using hEq)
+    · exact (no_overlap hi hj hx hy (by simpa only [charge,if_pos hx,if_neg hy] using hEq)).elim
+    · exact (no_overlap hj hi hy hx (by simpa only [charge,if_neg hx,if_pos hy] using hEq.symm)).elim
+    · exact Fin.succ_injective _ (by simpa only [charge,if_neg hx,if_neg hy] using hEq)
+
+/-- When the center has at least twice as many transitions as errors,
+a failed isolated outer-shell word hits a double-change site. -/
+theorem failure_hits_double_at_high_transition {m r : ℕ} (x y : Word (m+1))
+    (hJ : 2*r ≤ jumps y) (hJx : jumps x=2*r)
+    (hW : hammingDist x (fun _ => 0)=r)
+    (a b : Fin (m+1)) (ha : a∉leftChanges y∪rightChanges y)
+    (hb : b∉leftChanges y∪rightChanges y)
+    (hf : jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1) :
+    ∃ i ∈ doubleChangeSites y, x i≠0 := by
+  classical
+  by_contra! hDouble
+  let W := (leftChanges y∪rightChanges y).filter fun i => x i≠0
+  let E := univ.filter fun i : Fin (m+1) => x i≠0
+  let hits := univ.filter fun i : Fin m => y i.castSucc≠y i.succ ∧ x i.castSucc≠x i.succ
+  have hc := cancelled_le_marked_of_no_double x y hDouble
+  change hits.card ≤ W.card at hc
+  have hCost := edge_cost (changeEdges y) y x (fun i => by simp [changeEdges])
+  rw [changeEdges_card,hJx] at hCost
+  have hhit : (∑ i : Fin m, if i∈changeEdges y ∧ x i.castSucc≠x i.succ then 1 else 0) =
+      hits.card := by
+    dsimp only [hits]
+    rw [card_filter]
+    simp only [changeEdges,mem_filter,mem_univ,true_and]
+  rw [hhit] at hCost
+  have hWE : W⊆E := fun _ hi => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp hi).2⟩
+  have hE : E.card=r := hW
+  by_cases hz : x a=0 ∧ x b=0
+  · rw [if_pos hz] at hf
+    have hW' := card_le_card hWE
+    omega
+  · rw [if_neg hz] at hf
+    have fewer {i : Fin (m+1)} (hm : i∉leftChanges y∪rightChanges y) (hn : x i≠0) :
+        W.card < E.card :=
+      card_lt_card ((ssubset_iff_of_subset hWE).mpr
+        ⟨i,mem_filter.mpr ⟨mem_univ _,hn⟩,fun h => hm (mem_filter.mp h).1⟩)
+    rcases not_and_or.mp hz with h | h
+    · have ht := fewer ha h
+      omega
+    · have ht := fewer hb h
+      omega
+
+end HighMarkedShell
+
+namespace R5Endpoint.RunCounts.Deletion
+
+private theorem double_isolated_loss {m : ℕ}
+    (y : Word (m+1)) (hJ : 4 ≤ jumps y)
+    (a b : Fin (m+1)) (ha : a∉leftChanges y∪rightChanges y)
+    (hb : b∉leftChanges y∪rightChanges y) :
+    (univ.filter fun x : Word (m+1) =>
+      x 0=0 ∧ hammingDist x (fun _=>0)=2 ∧ jumps x=4 ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤5).card ≤
+      (twoChangeSites y).card * LowTransition.markCap (jumps y) (twoChangeSites y).card := by
+  classical
+  let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let D := twoChangeSites y
+  let F (i j : Fin (m+1)) := pinned 2 {i,j}
+  let B (i : Fin (m+1)) := (S.erase i).biUnion (F i)
+  have hF (i j : Fin (m+1)) (hj : j∈S.erase i) : (F i j).card ≤ 1 := by
+    have hne : i≠j := (mem_erase.mp hj).1.symm
+    have h := pinned_card (w:=2) ({i,j} : Finset (Fin (m+1)))
+    rw [card_pair hne] at h
+    simpa [F] using h
+  have hB (i : Fin (m+1)) :
+      (B i).card ≤ LowTransition.markCap (jumps y) D.card := by
+    exact (card_biUnion_le_card_mul (S.erase i) (F i) 1 (hF i)).trans
+      (by simpa using (card_le_card (erase_subset i S)).trans (guarded_mark_card y a b))
+  have inc : (univ.filter fun x : Word (m+1) =>
+      x 0=0 ∧ hammingDist x (fun _=>0)=2 ∧ jumps x=4 ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤5) ⊆ D.biUnion B := by
+    intro x hx
+    obtain ⟨_,_,hW,hJx,hf⟩ := mem_filter.mp hx
+    obtain ⟨i,hi,hxi⟩ := HighMarkedShell.failure_hits_double_at_high_transition (r:=2)
+      x y hJ hJx hW a b ha hb hf
+    let T := S.filter fun j => x j≠0
+    have hMarks : 2 ≤ T.card :=
+      HighMarkedShell.failure_requires_two_marks (r:=2) x y hJ hJx a b ha hb hf
+    have hiD : i∈D := hi
+    have hiS : i∈S := mem_union_left _ (mem_union_left _ (mem_inter.mp hiD).1)
+    have hRest : 0 < (T.erase i).card := by
+      rw [card_erase_of_mem (mem_filter.mpr ⟨hiS,hxi⟩ : i∈T)]
+      exact Nat.sub_pos_of_lt hMarks
+    obtain ⟨j,hj⟩ := card_pos.mp hRest
+    have hjT := (mem_erase.mp hj).2
+    have hjS := (mem_filter.mp hjT).1
+    have hxj := (mem_filter.mp hjT).2
+    refine mem_biUnion.mpr ⟨i,hiD,mem_biUnion.mpr ⟨j,
+      mem_erase.mpr ⟨(mem_erase.mp hj).1,hjS⟩,?_⟩⟩
+    refine mem_filter.mpr ⟨mem_univ _,hW,?_⟩
+    intro k hk
+    rcases mem_insert.mp hk with rfl | hk
+    · exact hxi
+    · exact mem_singleton.mp hk ▸ hxj
+  exact (card_le_card inc).trans (card_biUnion_le_card_mul D B _ (fun i _ => hB i))
+
+theorem double_guarded_shell {m r : ℕ} (y : Word (m+1))
+    (hr2 : r=2) (hLen : 2*r+2 ≤ m+1) (hJ : 4 ≤ jumps y)
+    (a b : Fin (m+1)) (za : y a=0) (zb : y b=0)
+    (ha : a∉leftChanges y∪rightChanges y) (hb : b∉leftChanges y∪rightChanges y)
+    (hBudget : ∀ D ≤ jumps y-1, (D+3)*(2*jumps y+2-D) ≤ 3*(m+1-r-2)) :
+    (m+1-r-2).choose r ≤ (univ.filter fun x : Word (m+1) =>
+      hammingDist x y ≤ r ∧ 2*r+1 < jumps x + (if x a=0 ∧ x b=0 then 2 else 0)).card := by
+  classical
+  have hr : 2 ≤ r := by omega
+  let C := (m+1-r-2).choose r
+  let P := (m+1-r-2).choose (r-1)
+  let K := (m+1-2).choose (r-2)
+  let W (x : Word (m+1)) := hammingDist x (fun _=>0)
+  let bonus (x : Word (m+1)) : ℕ := if x a=0 ∧ x b=0 then 2 else 0
+  let E : Word (m+1) ≃ Word (m+1) :=
+    ⟨fun e i=>e i+y i, fun x i=>x i-y i,
+      by intro x; funext i; simp, by intro x; funext i; simp⟩
+  let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let D := (twoChangeSites y).card
+  let M := LowTransition.markCap (jumps y) D
+  let Q := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x=2*r
+  let A := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x+2=2*r
+  let I := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r-1 ∧ jumps x+2=2*r
+  let good (x : Word (m+1)) : Prop := 2*r+1 < jumps (E x)+bonus (E x)
+  let clean (x : Word (m+1)) : Prop := ∀ i∈S, x i=0
+  let G := Q.filter good
+  let U := A.filter clean
+  let V := I.filter clean
+  have hP := Nat.choose_le_choose (r-1) (show m+1-r-2 ≤ m+1-r-1 by omega)
+  have hQ : Q.card=C+P := by
+    have hx := card_project_run_class m (m+1-r) r (r+1) r 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr rfl)
+    have hsets : Q = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r ∧ jumps x+1=(r+1)+r) := by
+      ext x
+      simp only [Q,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx]
+    simp only [Nat.add_sub_cancel,Nat.choose_self,Nat.mul_one,C,P]
+    have he := Nat.choose_succ_succ (m+1-r-2) (r-1)
+    rw [Nat.succ_eq_add_one,Nat.succ_eq_add_one,show m+1-r-2+1=m+1-r-1 by omega,
+      show r-1+1=r by omega] at he
+    exact he.trans (Nat.add_comm _ _)
+  have hA : (r-1)*P ≤ A.card := by
+    have hx := card_project_run_class m (m+1-r) r r (r-1) 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr (by omega))
+    have hsets : A = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r ∧ jumps x+1=r+(r-1)) := by
+      ext x
+      simp only [A,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx,show r-1-1=r-2 by omega,
+      show (r-1).choose (r-2)=r-1 by
+        simpa only [show r-2+1=r-1 by omega] using Nat.choose_succ_self_right (r-2)]
+    rw [Nat.mul_comm (r-1) P]
+    exact Nat.mul_le_mul_right (r-1) hP
+  have hI : P ≤ I.card := by
+    have hx := card_project_run_class m (m+1-(r-1)) (r-1) r (r-1) 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr (by omega))
+    have hsets : I = (univ.filter fun x : Word (m+1) =>
+        x 0=0 ∧ W x=r-1 ∧ jumps x+1=r+(r-1)) := by
+      ext x
+      simp only [I,mem_filter,mem_univ,true_and]
+      exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
+    rw [hsets,hx,Nat.choose_self,Nat.mul_one]
+    exact Nat.choose_le_choose _ (by omega)
+  have hS : S.card ≤ M := guarded_mark_card y a b
+  have hOuter : C+P ≤ G.card+D*M := by
+    have hLoss := double_isolated_loss y hJ a b ha hb
+    subst r
+    have ht := card_filter_add_card_filter_not (s:=Q) good
+    change G.card + (Q.filter fun x => ¬good x).card = Q.card at ht
+    have he : (Q.filter fun x => ¬good x) =
+      univ.filter (fun x : Word (m+1) => x 0=0 ∧ W x=2 ∧ jumps x=4 ∧
+        jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤5) := by
+      ext x
+      simp only [Q,mem_filter,mem_univ,true_and,good,E,Equiv.coe_fn_mk,bonus,za,zb,add_zero,not_lt]
+      tauto
+    rw [he,hQ] at ht
+    dsimp only [W] at ht
+    change _ ≤ D*M at hLoss
+    omega
+  have hAdjacent (i : Fin (m+1)) :
+      (A.filter fun x => x i≠0).card ≤ 2*K+(if 3 ≤ r then m*(m+1-3).choose (r-3) else 0) := by
+    simpa only [A,filter_filter,and_assoc,W,K] using adjacent_layer_one_mark i hr
+  have hInner (i : Fin (m+1)) : (I.filter fun x => x i≠0).card≤(m+1-1).choose (r-2) := by
+    have hpin := pinned_card (w:=r-1) ({i} : Finset (Fin (m+1)))
+    rw [card_singleton,if_pos (show 1 ≤ r-1 by omega),show r-1-1=r-2 by omega] at hpin
+    refine (card_le_card ?_).trans hpin
+    intro x hx
+    obtain ⟨hx,hi⟩ := mem_filter.mp hx
+    exact mem_filter.mpr ⟨mem_univ _,(mem_filter.mp hx).2.2.1,
+      fun j hj => mem_singleton.mp hj ▸ hi⟩
+  have hPay : C ≤ G.card+U.card+V.card := by
+    subst r
+    have ha' := unmarked_layer A S 2 (fun i _ => by
+      have hi := hAdjacent i
+      simpa [K] using hi)
+    have hi' := unmarked_layer I S 1 (fun i _ => by simpa using hInner i)
+    change A.card ≤ U.card+S.card*2 at ha'
+    change I.card ≤ V.card+S.card*1 at hi'
+    have hSM := Nat.mul_le_mul_right 2 hS
+    have hA' : P ≤ A.card := by simpa using hA
+    have hCost : (D+3)*M ≤ 3*P := by
+      have hD : D ≤ jumps y-1 := double_card_bound y (by omega)
+      simpa [P,M,LowTransition.markCap,Nat.choose_one_right] using hBudget D hD
+    rw [Nat.add_mul] at hCost
+    omega
+  have hGU : Disjoint G U := by
+    apply disjoint_left.mpr
+    intro x hg hu
+    have hg' := (mem_filter.mp (mem_filter.mp hg).1).2.2.2
+    have hu' := (mem_filter.mp (mem_filter.mp hu).1).2.2.2
+    omega
+  have hGUV : Disjoint (G∪U) V := by
+    apply disjoint_left.mpr
+    intro x hgu hv
+    have hv' := (mem_filter.mp (mem_filter.mp hv).1).2.2.1
+    rcases mem_union.mp hgu with hg|hu
+    · have hg' := (mem_filter.mp (mem_filter.mp hg).1).2.2.1
+      omega
+    · have hu' := (mem_filter.mp (mem_filter.mp hu).1).2.2.1
+      omega
+  have ht (x : Word (m+1)) (hx : clean x) (hj : jumps x+2=2*r) : good x := by
+    have hmain := add_unmarked_jumps y x (fun i hi => hx i (mem_union_left _ hi))
+    have hxa : x a=0 := hx a (by simp [S])
+    have hxb : x b=0 := hx b (by simp [S])
+    change 2*r+1 < jumps (E x)+bonus (E x)
+    change jumps (E x)=_ at hmain
+    have ha' : E x a=0 := by simp [E,hxa,za]
+    have hb' : E x b=0 := by simp [E,hxb,zb]
+    simp only [bonus,ha',hb',true_and,if_true]
+    omega
+  rw [←card_union_of_disjoint hGU,←card_union_of_disjoint hGUV] at hPay
+  apply hPay.trans
+  refine card_le_card_of_injOn E (fun x hx => ?_) E.injective.injOn
+  have h : W x ≤ r ∧ good x := by
+    rcases mem_union.mp hx with hx|hx
+    · rcases mem_union.mp hx with hg|hu
+      · have hg' := mem_filter.mp hg
+        exact ⟨(mem_filter.mp hg'.1).2.2.1.le,hg'.2⟩
+      · have hu' := mem_filter.mp hu
+        obtain ⟨_,_,hw,hj⟩ := mem_filter.mp hu'.1
+        exact ⟨hw.le,ht x hu'.2 hj⟩
+    · have hv := mem_filter.mp hx
+      obtain ⟨_,_,hw,hj⟩ := mem_filter.mp hv.1
+      exact ⟨by rw [hw]; omega,ht x hv.2 hj⟩
+  have he := hammingDist_comp (x:=x) (y:=fun _ => (0:Fin 2))
+    (fun i b => b+y i) (fun _ _ _ h => add_right_cancel h)
+  have hdist : hammingDist (E x) y = W x := by
+    simpa only [E,Equiv.coe_fn_mk,W,zero_add] using he
+  exact mem_filter.mpr ⟨mem_univ _,hdist ▸ h.1,h.2⟩
+
+private theorem double_guarded_long_interior {p q d : ℕ} (y : Sides p q)
+    (hd : 4 ≤ d) (hd4 : d=4) (hJ : 4 ≤ jumps (glue y))
+    (hN : 8≤(p+1)+(q+1)+2)
+    (hBudget : ∀ D ≤ jumps (glue y)-1, (D+3)*(2*jumps (glue y)+2-D) ≤ 3*((p+1)+(q+1)+2-6))
+    (za : y.1 (Fin.last p)=0) (zb : y.2 0=0)
+    (ha : (Fin.last p).castAdd (q+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y))
+    (hb : (0 : Fin (q+1)).natAdd (p+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y)) :
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
+    outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
+      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) := by
+  have hRoom : d≤(p+1)+(q+1) := by omega
+  let E : Sides p q ≃ Word ((p+1)+(q+1)) := appendChoice (p+1) (q+1)
+  let a := (Fin.last p).castAdd (q+1)
+  let b := (0 : Fin (q+1)).natAdd (p+1)
+  have hza : glue y a=0 := by simpa [glue,a] using za
+  have hzb : glue y b=0 := by simpa [glue,b] using zb
+  have h := double_guarded_shell (m:=p+1+q) (r:=d-2) (glue y)
+    (by omega) (by omega) hJ a b hza hzb ha hb (by
+      rw [show p+1+q+1-(d-2)-2=(p+1)+(q+1)+2-6 by omega]
+      exact hBudget)
+  rw [show p+1+q+1-(d-2)-2=((p+1)+(q+1))-d by omega] at h
+  have hR : (((p+1)+(q+1))-d).choose (d-2) ≤ interiorResidual y (2*d-3) d := by
+    apply h.trans
+    rw [card_filter]
+    let counted (i : Word ((p+1)+(q+1))) : ℕ :=
+      if hammingDist i (glue y)≤d-2 ∧ 2*(d-2)+1 < jumps i+(if i a=0 ∧ i b=0 then 2 else 0)
+      then 1 else 0
+    change (∑ i, counted i) ≤ _
+    rw [← E.sum_comp counted]
+    unfold interiorResidual
+    apply sum_le_sum
+    intro x _
+    change (if hammingDist (glue x) (glue y)≤d-2 ∧
+        2*(d-2)+1 < jumps (glue x)+(if glue x a=0 ∧ glue x b=0 then 2 else 0)
+      then 1 else 0) ≤ _
+    by_cases hx : hammingDist (glue x) (glue y)≤d-2 ∧
+        2*(d-2)+1 < jumps (glue x)+(if glue x a=0 ∧ glue x b=0 then 2 else 0)
+    · rw [if_pos hx]
+      have hhpost := hx.2
+      simp only [a,b,glue,Fin.append_left,Fin.append_right] at hhpost
+      have score := seam_score (x.1 (Fin.last p)) (x.2 0) (jumps (glue x))
+        (hammingDist (glue x) (glue y)) (d-2) hx.1 hhpost
+      rw [show 2*(d-2)+1=2*d-3 by omega,show d-2+2=d by omega] at score
+      exact score.trans (Nat.le_add_right _ _)
+    · rw [if_neg hx]
+      exact Nat.zero_le _
+  exact interior_comparison_of_residual y (by omega) hRoom hR
+
+end R5Endpoint.RunCounts.Deletion
+namespace ThirdDiagonal
+open _root_.H1Aux.R5Endpoint.InteriorTransfer
+theorem r5_radius_four_double_guarded {n d : ℕ} (y : Word n) (hd : 4 ≤ d)
+    (hd4 : d=4) (hJ : 4 ≤ jumps y)
+    (hLong : 5*(jumps y+1)<n)
+    (hBudget : ∀ D ≤ jumps y-1, (D+3)*(2*jumps y+2-D) ≤ 3*(n-6)) : ExactDiagonalStep d y := by
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
+  obtain ⟨a,hA,hs⟩ := six_equal_of_long y hLong
+  let p := a+1
+  let q := m-(a+4)
+  have hq : 1 ≤ q := by dsimp [q]; omega
+  have hn : m+1=(p+1)+2+(q+1) := by dsimp [p,q]; omega
+  let z : Word ((p+1)+2+(q+1)) := fun i => y (i.cast hn.symm)
+  have eq (t : Fin 5) :
+      z ⟨a+t.val,by have := t.isLt; omega⟩ = z ⟨a+t.val+1,by have := t.isLt; omega⟩ := hs t
+  have h0 := eq ⟨0,by decide⟩
+  have h1 := eq ⟨1,by decide⟩
+  have h2 := eq ⟨2,by decide⟩
+  have h3 := eq ⟨3,by decide⟩
+  have h4 := eq ⟨4,by decide⟩
+  have hp : z ⟨p+1,by omega⟩=z ⟨p+2,by omega⟩ := h2
+  apply exact_step_cast hn y
+  refine exact_from_cut (a:=(p+1)+1+(q+1)) (b:=(p+1)+(q+1))
+    z ⟨p+1,by omega⟩ ⟨p+2,by omega⟩ rfl hp (by omega) (by omega) ?_
+  apply extend_pair (k:=2*d-3) (k':=2*(d-1)-3) (d:=d) z hp
+  intro sides hGlue
+  let v : Word ((p+1)+(q+1)) := cutWord z (p+1) 2 (by omega)
+  have hv := FlatPairSelection.trim_count z hp
+  have hflat : z ⟨p,by omega⟩=z ⟨p+1,by omega⟩ := h1
+  have htrim : jumps z = jumps v := by
+    change jumps z = jumps v + _ at hv
+    simpa only [hflat,ne_eq,not_true_eq_false,false_and,if_false,Nat.add_zero] using hv
+  have hZ : jumps z=jumps y := jumps_cast hn.symm y
+  have further : jumps (glue sides)=jumps y := by
+    rw [←hZ,htrim,funext hGlue]
+    unfold jumps
+    have preserve (b c t : Fin 2) : b+t≠c+t ↔ b≠c := by simp
+    simp only [preserve]
+    rfl
+  let cut₀ : Fin (p+1+q) := ⟨a,by omega⟩
+  let cut₁ : Fin (p+1+q) := ⟨a+1,by omega⟩
+  let cut₂ : Fin (p+1+q) := ⟨a+2,by omega⟩
+  have same (i : Fin ((p+1)+(q+1))) (hi : a ≤ i.val) (hj : i.val ≤ a+3) : glue sides i=0 := by
+    rw [hGlue]
+    have he : cutWord z (p+1) 2 (by omega) i=z ⟨a+2,by omega⟩ := by
+      have choices : i.val=a ∨ i.val=a+1 ∨ i.val=a+2 ∨ i.val=a+3 := by omega
+      rcases choices with hh|hh|hh|hh
+      · have h : i=⟨a,by omega⟩ := Fin.ext hh
+        rw [h]
+        simpa [cutWord,p,show a < a+1+1 by omega] using h0.trans h1
+      · have h : i=⟨a+1,by omega⟩ := Fin.ext hh
+        rw [h]
+        simpa [cutWord,p,show a+1 < a+1+1 by omega] using h1
+      · have h : i=⟨a+2,by omega⟩ := Fin.ext hh
+        rw [h]
+        have hde : z ⟨a+4,by omega⟩=z ⟨a+2,by omega⟩ := h3.symm.trans h2.symm
+        simpa [cutWord,p] using hde
+      · have h : i=⟨a+3,by omega⟩ := Fin.ext hh
+        rw [h]
+        have hde : z ⟨a+5,by omega⟩=z ⟨a+2,by omega⟩ := h4.symm.trans (h3.symm.trans h2.symm)
+        simpa [cutWord,p,Nat.add_assoc] using hde
+    rw [he]
+    have h (b : Fin 2) : b+b=0 := by fin_cases b <;> decide
+    exact h _
+  have leftEq : (Fin.last p).castAdd (q+1)=cut₀.succ := Fin.ext rfl
+  have rightEq : (0 : Fin (q+1)).natAdd (p+1)=cut₁.succ := Fin.ext rfl
+  have zL : glue sides cut₀.succ=0 := same _ (by change a ≤ a+1; omega) (by change a+1 ≤ a+3; omega)
+  have zR : glue sides cut₁.succ=0 := same _ (by change a ≤ a+2; omega) (by change a+2 ≤ a+3; omega)
+  have q0 : glue sides cut₀.castSucc=0 := same _ (by change a ≤ a; omega) (by change a ≤ a+3; omega)
+  have q1 : glue sides cut₁.castSucc=0 := zL
+  have q2 : glue sides cut₂.castSucc=0 := zR
+  have q3 : glue sides cut₂.succ=0 := same _ (by change a ≤ a+3; omega) (by change a+3 ≤ a+3; omega)
+  apply double_guarded_long_interior sides hd hd4 (further.symm ▸ hJ)
+    (by dsimp [p,q]; omega) (by
+      have he : (p+1)+(q+1)+2=m+1 := by omega
+      simpa only [he,further] using hBudget)
+  · simpa only [←leftEq, glue, Fin.append_left] using zL
+  · simpa only [←rightEq, glue, Fin.append_right] using zR
+  · rw [leftEq]
+    exact flat_guard _ cut₀ cut₁ rfl (q0.trans zL.symm) (q1.trans zR.symm)
+  · rw [rightEq]
+    exact flat_guard _ cut₁ cut₂ rfl (q1.trans zR.symm) (q2.trans q3.symm)
+
+theorem r5_radius_four_four_jumps_from26 {n : ℕ} (y : Word n) (hJ : jumps y=4) (hn : 26 ≤ n) :
+    ExactDiagonalStep 4 y := by
+  apply r5_radius_four_double_guarded y (by decide) rfl (by omega) (by omega)
+  intro D hD
+  rw [hJ] at hD ⊢
+  interval_cases D <;> norm_num <;> omega
+
+theorem r5_radius_four_five_jumps_from31 {n : ℕ} (y : Word n) (hJ : jumps y=5) (hn : 31 ≤ n) :
+    ExactDiagonalStep 4 y := by
+  apply r5_radius_four_double_guarded y (by decide) rfl (by omega) (by omega)
+  intro D hD
+  rw [hJ] at hD ⊢
+  interval_cases D <;> norm_num <;> omega
+
+end ThirdDiagonal
+
 end H1Aux
 
 open OMA.S_mo_491521
@@ -4348,37 +5218,47 @@ private theorem const_outside_one {n d k : ℕ} :
 
 theorem OMA.solution : OMA.R_mo_491521_R5.H4 := by
   intro n d y hd h
-  by_cases hs : d=4 ∧ jumps y=2 ∧ n≤18
-  · obtain ⟨rfl,hj,hm⟩ := hs
-    have hn : 11≤n := by
-      rcases h.2.2 with ⟨_,b⟩ | ⟨b,_⟩
-      · simpa [hj] using b
-      · omega
-    obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
-    obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ := PackedHamming.short_two_jump_cut y hn hm hj
-    refine ⟨u,v,?_⟩
-    have hC := H1Aux.R5Endpoint.RunCounts.Deletion.constant_endpoint_binomial m 4
-      (by decide) (by omega)
-    change outside (fun _ : Fin (m+3) => 0) 4 5 =
-      outside (fun _ : Fin (m+2) => 0) 4 5 +
-      outside (fun _ : Fin (m+1) => 0) 3 3 + (m+1-4).choose 2 at hC
-    change outside u 4 5 + outside v 3 3 + outside (fun _ : Fin (m+3) => 1) 4 5 ≤
-      outside y 4 5 + outside (fun _ : Fin (m+2) => 1) 4 5 +
-        outside (fun _ : Fin (m+1) => 1) 3 3
-    rw [const_outside_one,const_outside_one,const_outside_one,hC]
-    rw [show m+3-6=m+1-4 by omega] at hCut
-    omega
-  · have old : H1Aux.R5Endpoint.RunCounts.Deletion.lowGuardedLength n (d-2) (jumps y) := by
-      rcases h.2.2 with ⟨hr,hL⟩ | ⟨hr,hL⟩
-      · left
-        refine ⟨hr,?_⟩
-        by_cases hJ : jumps y=2
-        · simp [H1Aux.LowTransition.gapTwo,hJ]
-          have hD : d=4 := by omega
-          by_contra hn
-          exact hs ⟨hD,hJ,by omega⟩
-        · simpa [H1Aux.LowTransition.gapTwo,hJ] using hL
-      · exact Or.inr ⟨hr,hL⟩
-    obtain ⟨_,_,_,_,u,v,_,_,he⟩ :=
-      H1Aux.ThirdDiagonal.r5_h1_exact_low_guarded y hd h.1 h.2.1 old
-    exact ⟨u,v,he⟩
+  rcases h with h | ⟨rfl,hJ,hLong⟩ | ⟨rfl,hJ,hLong⟩ | ⟨rfl,hJ,hLong⟩
+  · by_cases hs : d=4 ∧ jumps y=2 ∧ n≤18
+    · obtain ⟨rfl,hj,hm⟩ := hs
+      have hn : 11≤n := by
+        rcases h.2.2 with ⟨_,b⟩ | ⟨b,_⟩
+        · simpa [hj] using b
+        · omega
+      obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
+      obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ := PackedHamming.short_two_jump_cut y hn hm hj
+      refine ⟨u,v,?_⟩
+      have hC := H1Aux.R5Endpoint.RunCounts.Deletion.constant_endpoint_binomial m 4
+        (by decide) (by omega)
+      change outside (fun _ : Fin (m+3) => 0) 4 5 =
+        outside (fun _ : Fin (m+2) => 0) 4 5 +
+        outside (fun _ : Fin (m+1) => 0) 3 3 + (m+1-4).choose 2 at hC
+      change outside u 4 5 + outside v 3 3 + outside (fun _ : Fin (m+3) => 1) 4 5 ≤
+        outside y 4 5 + outside (fun _ : Fin (m+2) => 1) 4 5 +
+          outside (fun _ : Fin (m+1) => 1) 3 3
+      rw [const_outside_one,const_outside_one,const_outside_one,hC]
+      rw [show m+3-6=m+1-4 by omega] at hCut
+      omega
+    · have old : H1Aux.R5Endpoint.RunCounts.Deletion.lowGuardedLength n (d-2) (jumps y) := by
+        rcases h.2.2 with ⟨hr,hL⟩ | ⟨hr,hL⟩
+        · left
+          refine ⟨hr,?_⟩
+          by_cases hJ : jumps y=2
+          · simp [H1Aux.LowTransition.gapTwo,hJ]
+            have hD : d=4 := by omega
+            by_contra hn
+            exact hs ⟨hD,hJ,by omega⟩
+          · simpa [H1Aux.LowTransition.gapTwo,hJ] using hL
+        · exact Or.inr ⟨hr,hL⟩
+      obtain ⟨_,_,_,_,u,v,_,_,he⟩ :=
+        H1Aux.ThirdDiagonal.r5_h1_exact_low_guarded y hd h.1 h.2.1 old
+      exact ⟨u,v,he⟩
+  · obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ :=
+      H1Aux.ThirdDiagonal.r5_radius_four_three_jumps_long y (by decide) rfl hJ hLong
+    exact ⟨u,v,hCut⟩
+  · obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ :=
+      H1Aux.ThirdDiagonal.r5_radius_four_four_jumps_from26 y hJ hLong
+    exact ⟨u,v,hCut⟩
+  · obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ :=
+      H1Aux.ThirdDiagonal.r5_radius_four_five_jumps_from31 y hJ hLong
+    exact ⟨u,v,hCut⟩
