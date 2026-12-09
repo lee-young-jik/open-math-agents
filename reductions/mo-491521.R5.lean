@@ -11416,8 +11416,9 @@ private def lowRange (n d J : ℕ) : Prop :=
     ((d-2=2 ∧ (if J=2 then 5 else 33)+6 ≤ n) ∨
      (3≤d-2 ∧ (d-2)+4+2*(if J=2 then 17 else 32)*(d-2)+2*(d-2)*(d-2) ≤ n))) ∨
     (d=4 ∧ J=3 ∧ 30 ≤ n) ∨
-    (d=4 ∧ J=4 ∧ 26 ≤ n) ∨
-    (d=4 ∧ J=5 ∧ 31 ≤ n)
+    (d=4 ∧ J=4 ∧ 22 ≤ n) ∨
+    (d=4 ∧ J=5 ∧ 26 ≤ n) ∨
+    (d=5 ∧ 2 ≤ J ∧ J ≤ 3 ∧ (if J=2 then 31 else 41) ≤ n)
 
 private def resolvedRanges (n d J : ℕ) : Prop :=
   (((12 ≤ d ∧ (J=4*d-9 ∨ J=4*d-10)) ∨ longSparseCenter n d J) ∨ longGuardedCenter n d J) ∨
