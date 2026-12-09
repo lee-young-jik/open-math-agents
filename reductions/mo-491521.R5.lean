@@ -1,7 +1,7 @@
 import OMAStatements.S_mo_491521
 import Mathlib
 
-/- The high-transition end cases use Rainbows4Blood's transition
+/- The high-transition deletion cases use Rainbows4Blood's transition
 identities from R2 and the flat-pair deletion approach from Ho2ru's
 public mo-491521 agent brief. -/
 namespace R5Endpoint
@@ -8032,6 +8032,69 @@ open Finset OMA.S_mo_491521 R5PathEdges
 
 namespace RunCounts.Deletion
 
+theorem interior_protected_lower_residual {p q d : ℕ} (y : Sides p q)
+    (hd : 4 ≤ d) (hyL : y.1 (Fin.last p) = 0) (hyR : y.2 0 = 0)
+    (hj : 4*d-9 ≤ jumps (glue y)) :
+    (((p+1)+(q+1))-d).choose (d-2) ≤ interiorResidual y (2*d-3) d := by
+  let n := (p+1)+(q+1)
+  let E : Sides p q ≃ Word n := appendChoice (p+1) (q+1)
+  let f (z : Word n) :=
+    lowResidual (some (isOne ((E.symm z).1 (Fin.last p))))
+      (some (isOne ((E.symm z).2 0))) (jumps z)
+      (hammingDist z (glue y)) (2*d-3) d
+  have H : (n-d).choose (d-2) ≤ ∑ z : Word n, f z :=
+    recovered_inner_deletion_benchmark (m:=(p+1)+q) (glue y)
+      (fun z => some (isOne ((E.symm z).1 (Fin.last p))))
+      (fun z => some (isOne ((E.symm z).2 0))) hd hj (by
+        intro z hz hJ
+        let a : Fin ((p+1)+q) := ⟨p,by omega⟩
+        have h₀ : a.castSucc = (Fin.last p).castAdd (q+1) := Fin.ext rfl
+        have h₁ : a.succ = (0 : Fin (q+1)).natAdd (p+1) := Fin.ext rfl
+        have hL : glue y a.castSucc = 0 := by rw [h₀]; exact (Fin.append_left _ _ _).trans hyL
+        have hR : glue y a.succ = 0 := by rw [h₁]; exact (Fin.append_right _ _ _).trans hyR
+        have hev : z a.castSucc = glue y a.castSucc ∧ z a.succ = glue y a.succ := by
+          by_contra hh
+          have ht : z a.castSucc ≠ glue y a.castSucc ∨ z a.succ ≠ glue y a.succ :=
+            not_and_or.mp hh
+          have hp := HammingLocal.touched_flat_edge_penalty z (glue y) a (hL.trans hR.symm) ht
+          omega
+        have hX₀ : (E.symm z).1 (Fin.last p) = 0 := by
+          have h := hev.1.trans hL
+          rw [h₀] at h
+          exact h
+        have hX₁ : (E.symm z).2 0 = 0 := by
+          have h := hev.2.trans hR
+          rw [h₁] at h
+          exact h
+        rw [hX₀,hX₁]
+        change 2*d-3 < jumps z+2
+        omega)
+  have he (x : Sides p q) : E x=glue x := rfl
+  have hf (x : Sides p q) :
+      f (E x)=lowResidual (some (isOne (x.1 (Fin.last p)))) (some (isOne (x.2 0))) (jumps (glue x))
+        (hammingDist (glue x) (glue y)) (2*d-3) d := by
+    simp only [f,E.symm_apply_apply]
+    rw [he]
+  calc
+    _ ≤ ∑ z : Word n, f z := H
+    _ = ∑ x : Sides p q, f (E x) := (E.sum_comp f).symm
+    _ ≤ interiorResidual y (2*d-3) d := by
+      apply sum_le_sum
+      intro x _
+      rw [hf]
+      apply Nat.le_add_right
+
+theorem interior_pair_protected_lower_comparison {p q d : ℕ} (y : Sides p q)
+    (hd : 4 ≤ d) (hn : d ≤ (p+1)+(q+1))
+    (hyL : y.1 (Fin.last p) = 0) (hyR : y.2 0 = 0)
+    (hj : 4*d-9 ≤ jumps (glue y)) :
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
+      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) :=
+  interior_comparison_of_residual y (by omega) hn (interior_protected_lower_residual y hd hyL hyR hj)
 
 theorem endpoint_pair_protected_lower_comparison {m d : ℕ} (y : Word (m+1))
     (hd : 4 ≤ d) (hm : d ≤ m+1) (ha : y (Fin.last m) = 0)
@@ -8069,6 +8132,45 @@ open Finset OMA.S_mo_491521 R5PathEdges
 
 namespace RunCounts.Deletion
 
+theorem interior_high_residual {p q d : ℕ} (y : Sides p q)
+    (hd : 3 ≤ d)
+    (hj : 4*d-7 ≤ jumps (glue y) ∨ ((4 ≤ d ∨ 4*d-8 < p+1+q) ∧ 4*d-8 ≤ jumps (glue y))) :
+    (((p+1)+(q+1))-d).choose (d-2) ≤ interiorResidual y (2*d-3) d := by
+  let n := (p+1)+(q+1)
+  let E : Sides p q ≃ Word n := appendChoice (p+1) (q+1)
+  let f (z : Word n) :=
+    lowResidual (some (isOne ((E.symm z).1 (Fin.last p))))
+      (some (isOne ((E.symm z).2 0))) (jumps z)
+      (hammingDist z (glue y)) (2*d-3) d
+  have H : (n-d).choose (d-2) ≤ ∑ z : Word n, f z :=
+    low_residual_high_benchmark (m:=(p+1)+q) (glue y)
+      (fun z => some (isOne ((E.symm z).1 (Fin.last p))))
+      (fun z => some (isOne ((E.symm z).2 0))) hd hj
+  have he (x : Sides p q) : E x=glue x := rfl
+  have hf (x : Sides p q) :
+      f (E x)=lowResidual (some (isOne (x.1 (Fin.last p)))) (some (isOne (x.2 0))) (jumps (glue x))
+        (hammingDist (glue x) (glue y)) (2*d-3) d := by
+    simp only [f,E.symm_apply_apply]
+    rw [he]
+  calc
+    _ ≤ ∑ z : Word n, f z := H
+    _ = ∑ x : Sides p q, f (E x) := (E.sum_comp f).symm
+    _ ≤ interiorResidual y (2*d-3) d := by
+      apply sum_le_sum
+      intro x _
+      rw [hf]
+      apply Nat.le_add_right
+
+theorem interior_pair_high_comparison {p q d : ℕ} (y : Sides p q)
+    (hd : 3 ≤ d) (hn : d ≤ (p+1)+(q+1))
+    (hj : 4*d-7 ≤ jumps (glue y) ∨ ((4 ≤ d ∨ 4*d-8 < p+1+q) ∧ 4*d-8 ≤ jumps (glue y))) :
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
+      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
+      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
+      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) :=
+  interior_comparison_of_residual y hd hn (interior_high_residual y hd hj)
 
 theorem endpoint_pair_high_comparison {m d : ℕ} (y : Word (m+1))
     (hd : 3 ≤ d) (hm : d ≤ m+1)
@@ -8612,6 +8714,190 @@ private theorem transfer_left_delete {m k k' d : ℕ} (y : Fin (m+3) → Fin 2)
     outside_reverse (k:=k') (d:=d-1) (fun a : Fin (m+1) => y ⟨2+a.val,by have := a.isLt; omega⟩)] using h
 end
 
+section
+open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
+
+namespace InteriorTransfer
+
+private theorem add_same_ne (a b c : Fin 2) : (a+c ≠ b+c) ↔ a ≠ b :=
+  ⟨fun h e => h (congrArg (· + c) e), fun h e => h (add_right_cancel e)⟩
+
+private theorem shift_outside {n k d : ℕ} (y : Fin n → Fin 2) (b : Fin 2) :
+    outsideBall n k d (fun i => y i+b) = outsideBall n k d y := by
+  let E : (Fin n → Fin 2) ≃ (Fin n → Fin 2) :=
+    ⟨fun x i => x i+b, fun x i => x i-b,
+      fun x => by funext i; simp, fun x => by funext i; simp⟩
+  have hj (x : Fin n → Fin 2) : jumps (E x) = jumps x := by
+    unfold jumps
+    simp only [E, Equiv.coe_fn_mk, add_same_ne]
+  have hd (x : Fin n → Fin 2) : hammingDist (E x) (E y) = hammingDist x y :=
+    hammingDist_comp (x:=x) (y:=y) (fun _ a => a+b) (fun _ _ _ h => add_right_cancel h)
+  symm
+  unfold outsideBall
+  apply card_equiv E
+  intro x
+  simp only [mem_filter, mem_univ, true_and]
+  change (_ ∧ _) ↔ (hammingDist (E x) (E y) ≤ d ∧ k < jumps (E x))
+  rw [hd, hj]
+
+private def cutWord {n m : ℕ} (y : Fin n → Fin 2) (a t : ℕ) (hn : m+t=n) :
+    Fin m → Fin 2 :=
+  fun i => y ⟨i.val+(if i.val < a then 0 else t),by
+    have := i.isLt
+    split <;> omega⟩
+
+private theorem extend_pair {p q k k' d : ℕ}
+    (y : Fin ((p+1)+2+(q+1)) → Fin 2)
+    (hpair : y ⟨p+1,by omega⟩ = y ⟨p+2,by omega⟩)
+    (hCompare : ∀ z : Sides p q,
+      (∀ i : Fin ((p+1)+(q+1)), glue z i =
+        cutWord y (p+1) 2 (by omega) i + y ⟨p+1,by omega⟩) →
+      outsideBall ((p+1)+1+(q+1)) k d (insertOne z false) +
+      outsideBall ((p+1)+(q+1)) k' (d-1) (glue z) +
+      outsideBall ((p+1)+2+(q+1)) k d (fun _=>0) ≤
+      outsideBall ((p+1)+2+(q+1)) k d (insertTwo z false false) +
+      outsideBall ((p+1)+1+(q+1)) k d (fun _=>0) +
+      outsideBall ((p+1)+(q+1)) k' (d-1) (fun _=>0)) :
+    outsideBall ((p+1)+1+(q+1)) k d (cutWord y (p+1) 1 (by omega)) +
+    outsideBall ((p+1)+(q+1)) k' (d-1) (cutWord y (p+1) 2 (by omega)) +
+    outsideBall ((p+1)+2+(q+1)) k d (fun _=>1) ≤
+    outsideBall ((p+1)+2+(q+1)) k d y +
+    outsideBall ((p+1)+1+(q+1)) k d (fun _=>1) +
+    outsideBall ((p+1)+(q+1)) k' (d-1) (fun _=>1) := by
+  let b := y ⟨p+1,by omega⟩
+  have twice (a : Fin 2) : a+a=0 := by fin_cases a <;> decide
+  let z : Sides p q := (fun i => y ⟨i.val,by have := i.isLt; omega⟩+b,
+    fun i => y ⟨p+3+i.val,by have := i.isLt; omega⟩+b)
+  have hzero (n k r : ℕ) : outsideBall n k r (fun _=>0) = outsideBall n k r (fun _=>1) := by
+    simpa using (shift_outside (fun _ : Fin n => 0) (k:=k) (d:=r) 1).symm
+  have hGlue : glue z = fun i => cutWord y (p+1) 2 (by omega) i+b := by
+    funext i
+    induction i using Fin.addCases with
+    | left j =>
+        rw [glue, Fin.append_left]
+        simp [z,cutWord,j.isLt]
+    | right j =>
+        rw [glue, Fin.append_right]
+        have hj : ¬ p+1+j.val < p+1 := by omega
+        simp [z,cutWord,hj,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+  have hOne : insertOne z false = fun i => cutWord y (p+1) 1 (by omega) i+b := by
+    funext i
+    induction i using Fin.addCases with
+    | left j =>
+        rw [insertOne, joinThree, Fin.append_left]
+        induction j using Fin.addCases with
+        | left a =>
+            rw [Fin.append_left]
+            simp [z,cutWord,a.isLt]
+        | right a =>
+            rw [Fin.append_right, Fin.eq_zero a]
+            simp only [cutWord,Fin.val_castAdd,Fin.val_natAdd,Fin.val_zero,Nat.add_zero,lt_self_iff_false,if_false]
+            change (0 : Fin 2) = y ⟨p+2,by omega⟩+b
+            rw [←hpair]
+            exact (twice b).symm
+    | right j =>
+        rw [insertOne, joinThree, Fin.append_right]
+        have hj : ¬ p+1+1+j.val < p+1 := by omega
+        simp [z,cutWord,hj,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+  have hTwo : insertTwo z false false = fun i => y i+b := by
+    funext i
+    induction i using Fin.addCases with
+    | left j =>
+        rw [insertTwo, joinThree, Fin.append_left]
+        induction j using Fin.addCases with
+        | left a =>
+            rw [Fin.append_left]
+            rfl
+        | right a =>
+            rw [Fin.append_right]
+            fin_cases a
+            · change (0 : Fin 2) = b+b
+              exact (twice b).symm
+            · change (0 : Fin 2) = y ⟨p+2,by omega⟩+b
+              rw [←hpair]
+              exact (twice b).symm
+    | right j =>
+        rw [insertTwo, joinThree, Fin.append_right]
+        rfl
+  have h := hCompare z (congrFun hGlue)
+  simpa only [hGlue,hOne,hTwo,shift_outside,hzero] using h
+
+private theorem interior_release_diagonal {p q d : ℕ}
+    (y : Fin ((p+1)+2+(q+1)) → Fin 2)
+    (hd : 3 ≤ d) (hn : 2*d+2 < (p+1)+2+(q+1))
+    (hpair : y ⟨p+1,by omega⟩ = y ⟨p+2,by omega⟩)
+    (hJ : 4*d-8 ≤ jumps (cutWord y (p+1) 2 (by omega) : Fin ((p+1)+(q+1)) → Fin 2) ∨
+      (4 ≤ d ∧ 4*d-9 ≤ jumps (cutWord y (p+1) 2 (by omega) : Fin ((p+1)+(q+1)) → Fin 2) ∧
+        y ⟨p,by omega⟩ = y ⟨p+1,by omega⟩ ∧ y ⟨p+3,by omega⟩ = y ⟨p+1,by omega⟩)) :
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (cutWord y (p+1) 1 (by omega)) +
+    outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (cutWord y (p+1) 2 (by omega)) +
+    outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>1) ≤
+    outsideBall ((p+1)+2+(q+1)) (2*d-3) d y +
+    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>1) +
+    outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>1) := by
+  apply extend_pair y hpair
+  intro z hz
+  have eq : jumps (glue z) = jumps (cutWord y (p+1) 2 (by omega) : Fin ((p+1)+(q+1)) → Fin 2) := by
+    unfold jumps
+    simp only [hz,add_same_ne]
+  rcases hJ with h | ⟨hD,h,hL,hR⟩
+  · apply interior_pair_high_comparison z hd (by omega)
+    exact Or.inr ⟨by by_cases he : 4 ≤ d; exact Or.inl he; exact Or.inr (by omega),eq ▸ h⟩
+  · have twice (c : Fin 2) : c+c=0 := by fin_cases c <;> decide
+    have hl := hz ((Fin.last p).castAdd (q+1))
+    rw [glue, Fin.append_left] at hl
+    simp [cutWord] at hl
+    have hl' : z.1 (Fin.last p)=0 := by
+      rw [hL] at hl
+      exact hl.trans (twice _)
+    have hr := hz ((0 : Fin (q+1)).natAdd (p+1))
+    rw [glue,Fin.append_right] at hr
+    simp [cutWord] at hr
+    have hr' : z.2 0=0 := by
+      have e : y ⟨p+1+2,by omega⟩ = y ⟨p+1,by omega⟩ := hR
+      rw [e] at hr
+      exact hr.trans (twice _)
+    exact interior_pair_protected_lower_comparison z hD (by omega) hl' hr' (eq ▸ h)
+
+private theorem interior_release_even {p q r : ℕ}
+    (y : Fin ((p+1)+2+(q+1)) → Fin 2) (hr : 1 ≤ r)
+    (hpair : y ⟨p+1,by omega⟩ = y ⟨p+2,by omega⟩)
+    (hJ : 4*r+1 ≤ jumps (cutWord y (p+1) 2 (by omega) : Fin ((p+1)+(q+1)) → Fin 2)) :
+    outsideBall ((p+1)+1+(q+1)) (2*r) (r+2) (cutWord y (p+1) 1 (by omega)) +
+    outsideBall ((p+1)+(q+1)) (2*r-2) (r+2-1) (cutWord y (p+1) 2 (by omega)) +
+    outsideBall ((p+1)+2+(q+1)) (2*r) (r+2) (fun _=>1) ≤
+    outsideBall ((p+1)+2+(q+1)) (2*r) (r+2) y +
+    outsideBall ((p+1)+1+(q+1)) (2*r) (r+2) (fun _=>1) +
+    outsideBall ((p+1)+(q+1)) (2*r-2) (r+2-1) (fun _=>1) := by
+  apply extend_pair y hpair
+  intro z hz
+  have eq : jumps (glue z) = jumps (cutWord y (p+1) 2 (by omega) : Fin ((p+1)+(q+1)) → Fin 2) := by
+    unfold jumps
+    simp only [hz,add_same_ne]
+  simpa using even_interior_high_comparison z hr (eq ▸ hJ)
+
+end InteriorTransfer
+end
+
+section
+
+open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
+
+private theorem use_deleted_lengths {n k k' d a b : ℕ} (y : Fin n → Fin 2)
+    (ha : a=n-1) (hb : b=n-2)
+    (u : Fin a → Fin 2) (v : Fin b → Fin 2)
+    (h : outsideBall a k d u + outsideBall b k' (d-1) v + outsideBall n k d (fun _=>1) ≤
+      outsideBall n k d y + outsideBall a k d (fun _=>1) + outsideBall b k' (d-1) (fun _=>1)) :
+    ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
+      outsideBall (n-1) k d u + outsideBall (n-2) k' (d-1) v + outsideBall n k d (fun _=>1) ≤
+      outsideBall n k d y + outsideBall (n-1) k d (fun _=>1) +
+        outsideBall (n-2) k' (d-1) (fun _=>1) := by
+  subst a
+  subst b
+  exact ⟨u,v,h⟩
+
+end
+
 end R5Endpoint
 
 /-!
@@ -8638,6 +8924,13 @@ def H1 : Prop :=
       (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
        4*d-8 ≤ jumps v ∨
         (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev)))) →
+    (¬ (∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
+      let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
+      let v : Fin ((p+1)+(q+1)) → Fin 2 :=
+        fun i => z ⟨i.val+(if i.val<p+1 then 0 else 2),by have := i.isLt; split <;> omega⟩
+      z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+      (4*d-8 ≤ jumps v ∨ (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧
+        z ⟨p,by omega⟩=z ⟨p+1,by omega⟩ ∧ z ⟨p+3,by omega⟩=z ⟨p+1,by omega⟩)))) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
@@ -8657,6 +8950,12 @@ def H2 : Prop :=
       4*d-7 ≤ jumps (fun a : Fin (n-2) => y ⟨a.val,by have := a.isLt; omega⟩))) →
     (¬ (k+4=2*d ∧ y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
       4*d-7 ≤ jumps (fun a : Fin (n-2) => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev))) →
+    (¬ (∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
+      let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
+      let v : Fin ((p+1)+(q+1)) → Fin 2 :=
+        fun i => z ⟨i.val+(if i.val<p+1 then 0 else 2),by have := i.isLt; split <;> omega⟩
+      z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+      k+4=2*d ∧ 4*d-7 ≤ jumps v)) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
@@ -8740,9 +9039,21 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
             have e' := R5Endpoint.transfer_left_delete y e
             rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
             exact ⟨_,_,e'⟩
-          · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) hn' y hl hleft hf
-            refine ⟨u,v,?_⟩
-            rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+          · by_cases hin : ∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
+                let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
+                let v : Fin ((p+1)+(q+1)) → Fin 2 :=
+                  fun i => z ⟨i.val+(if i.val<p+1 then 0 else 2),by have := i.isLt; split <;> omega⟩
+                z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+                (4*d-8 ≤ jumps v ∨ (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧
+                  z ⟨p,by omega⟩=z ⟨p+1,by omega⟩ ∧ z ⟨p+3,by omega⟩=z ⟨p+1,by omega⟩))
+            · obtain ⟨p,q,rfl,hpair,hJ⟩ := hin
+              have hD : 3 ≤ d := by omega
+              have e := R5Endpoint.InteriorTransfer.interior_release_diagonal y hD hn' hpair hJ
+              rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+              exact R5Endpoint.use_deleted_lengths y (by omega) (by omega) _ _ e
+            · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) hn' y hl hleft hin hf
+              refine ⟨u,v,?_⟩
+              rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
       · have hn' : 2*d+1<n := by omega
         by_cases hl : k+4=2*d ∧ y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       4*d-7 ≤ jumps (fun a : Fin (n-2) => y ⟨a.val,by have := a.isLt; omega⟩)
@@ -8755,8 +9066,27 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
             let z : Fin (m+3) → Fin 2 := fun i => y i.rev
             have e := R5Endpoint.endpoint_compare_r5_even z (by omega) hleft.1 hn' hleft.2.1 hleft.2.2
             exact ⟨_,_,R5Endpoint.transfer_left_delete y e⟩
-          · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := lower n k d (by omega) (by omega) hn' y hl hleft hf
-            exact ⟨u,v,h⟩
+          · by_cases hin : ∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
+                let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
+                let v : Fin ((p+1)+(q+1)) → Fin 2 :=
+                  fun i => z ⟨i.val+(if i.val<p+1 then 0 else 2),by have := i.isLt; split <;> omega⟩
+                z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+                k+4=2*d ∧ 4*d-7 ≤ jumps v
+            · obtain ⟨p,q,rfl,hpair,hK,hJ⟩ := hin
+              obtain ⟨r,rfl⟩ : ∃ r, d=r+2 := ⟨d-2,by omega⟩
+              have hk' : k=2*r := by omega
+              subst k
+              have hj' : 4*r+1 ≤ jumps
+                  (R5Endpoint.InteriorTransfer.cutWord y (p+1) 2 (by omega) :
+                    Fin ((p+1)+(q+1)) → Fin 2) := by
+                change 4*(r+2)-7 ≤ jumps
+                  (R5Endpoint.InteriorTransfer.cutWord y (p+1) 2 (by omega) :
+                    Fin ((p+1)+(q+1)) → Fin 2) at hJ
+                omega
+              have e := R5Endpoint.InteriorTransfer.interior_release_even y (by omega) hpair hj'
+              exact R5Endpoint.use_deleted_lengths y (by omega) (by omega) _ _ e
+            · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := lower n k d (by omega) (by omega) hn' y hl hleft hin hf
+              exact ⟨u,v,h⟩
     obtain ⟨u,v,h⟩ := hstep
     have hU := (hiff _ _ _ u).mp (ih (n-1) (by omega) k d u (by omega) (by omega))
     have hV := (hiff _ _ _ v).mp (ih (n-2) (by omega) (k-2) (d-1) v (by omega) (by omega))
