@@ -11482,6 +11482,72 @@ private theorem high_transition_domain {n d : ℕ} (hd : 4≤d) (hn : 2*d+2<n)
 
 end FlatPairSelection
 
+namespace FlatPairSelection
+
+open Finset OMA.S_mo_491521
+
+private theorem four_equal_of_long {m : ℕ} (y : Fin (m+1) → Fin 2)
+    (hlong : 3 * (jumps y + 1) < (m + 1)) :
+    ∃ a : ℕ, ∃ ha : a + 3 < (m + 1), ∀ i : Fin 3,
+      y ⟨a+i.val,by have := i.isLt; omega⟩=
+        y ⟨a+i.val+1,by have := i.isLt; omega⟩ := by
+  classical
+  by_contra! h
+  let E := (univ : Finset (Fin m)).filter (fun i => y i.castSucc≠y i.succ)
+  have hc : E.card=jumps y := by
+    rw [R5Endpoint.R5PathEdges.adjacent_sum]
+    simp only [E,card_filter]
+  have pick (a : Fin (m/3)) : ∃ b : Fin m, b ∈ E ∧ 3*a.val ≤ b.val ∧ b.val < 3*a.val+3 := by
+    have ha : a.val < m/3 := a.isLt
+    obtain ⟨j,hj⟩ := h (3*a.val) (by omega)
+    have hlt := j.isLt
+    refine ⟨⟨3*a.val+j.val,by omega⟩,mem_filter.mpr ⟨mem_univ _,hj⟩, ?_, ?_⟩
+    · change 3*a.val ≤ 3*a.val+j.val
+      omega
+    · change 3*a.val+j.val < 3*a.val+3
+      omega
+  choose f hf using pick
+  have inj : Function.Injective f := by
+    intro a b e
+    have E' := congrArg Fin.val e
+    have ha := (hf a).2
+    have hb := (hf b).2
+    exact Fin.ext (by omega)
+  have hi : univ.image f ⊆ E := by
+    intro i hi
+    obtain ⟨a,_,rfl⟩ := mem_image.mp hi
+    exact (hf a).1
+  have hle := card_le_card hi
+  rw [card_image_of_injective _ inj,card_univ,Fintype.card_fin,hc] at hle
+  omega
+
+private theorem long_high_transition_domain {n d : ℕ} (hn : 2*d+2<n)
+    (y : Fin n → Fin 2)
+    (hInterior : ¬ ∃ p q : ℕ, ∃ e : n=(p+1)+2+(q+1),
+      let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast e.symm i)
+      let v := trim z
+      z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+        4*d-10 ≤ jumps v ∧ z ⟨p,by omega⟩ = z ⟨p+3,by omega⟩) :
+    4*d-10 ≤ jumps y → n ≤ 3*(jumps y+1) := by
+  intro hJ
+  by_contra! hl
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
+  obtain ⟨p,hp,hf⟩ := four_equal_of_long y hl
+  let q := m-(p+3)
+  have e : m+1=(p+1)+2+(q+1) := by dsimp [q]; omega
+  let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast e.symm i)
+  have h₀ : z ⟨p,by omega⟩ = z ⟨p+1,by omega⟩ := hf ⟨0,by decide⟩
+  have h₁ : z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ := hf ⟨1,by decide⟩
+  have h₂ : z ⟨p+2,by omega⟩ = z ⟨p+3,by omega⟩ := hf ⟨2,by decide⟩
+  have hcast {a b : ℕ} (h : a=b) (w : Fin a → Fin 2) :
+      jumps (fun i : Fin b => w (Fin.cast h.symm i)) = jumps w := by subst b; rfl
+  have hc := trim_count z h₁
+  rw [show jumps z=jumps y from hcast e y] at hc
+  simp only [h₀,ne_eq,not_true_eq_false,false_and,if_false,Nat.add_zero] at hc
+  exact hInterior ⟨p,q,e,h₁,hc ▸ hJ,h₀.trans (h₁.trans h₂)⟩
+
+end FlatPairSelection
+
 namespace OMA.R_mo_491521_R5
 
 open Finset OMA.S_mo_491521
@@ -11490,7 +11556,7 @@ def H1 : Prop :=
   let F (n k d : ℕ) (y : Fin n → Fin 2) :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d ∧ k < jumps x)).card
   ∀ (n d : ℕ), 4 ≤ d → ∀ (hn : 2*d+2 < n) (y : Fin n → Fin 2),
-    jumps y < 4*d-8 →
+    jumps y < 4*d-8 → (4*d-10 ≤ jumps y → n ≤ 3*(jumps y+1)) →
     (¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
@@ -11671,8 +11737,12 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
                     rintro ⟨p,q,e,hpair,h | ⟨h,he⟩⟩
                     · exact hin ⟨p,q,e,hpair,Or.inl h⟩
                     · exact hin ⟨p,q,e,hpair,Or.inr (Or.inl ⟨h4,h,he⟩)⟩) hf
+              have hLength : 4*d-10 ≤ jumps y → n ≤ 3*(jumps y+1) :=
+                FlatPairSelection.long_high_transition_domain hn' y (by
+                  rintro ⟨p,q,e,hpair,hj,he⟩
+                  exact hin ⟨p,q,e,hpair,Or.inr (Or.inl ⟨h4,hj,he⟩)⟩)
               by_cases hLow : 2 ≤ jumps y
-              · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hJ hl hleft hin hf hLow
+              · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hJ hLength hl hleft hin hf hLow
                 refine ⟨u,v,?_⟩
                 rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
               · obtain ⟨u,v,h⟩ :=
