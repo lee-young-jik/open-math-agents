@@ -6755,32 +6755,6 @@ private theorem interior_comparison_of_residual {p q d : ℕ} (y : Sides p q)
   rw [h₂,h₁,h₀] at hC
   omega
 
-/-- At an interior pair, the full residual comparison holds when the
-shortened center already has at least 4d-6 transitions. -/
-theorem interior_high_comparison {p q d : ℕ} (y : Sides p q)
-    (hd : 3≤d) (hn : d ≤ (p+1)+(q+1)) (hj : 4*d-6≤jumps (glue y)) :
-    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
-      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
-      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
-      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
-      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
-      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) :=
-  interior_comparison_of_residual y hd hn (interior_residual_ge_benchmark y hd hj)
-
-/-- A pair inside a zero run with both outside neighbors still zero
-satisfies the deletion comparison at the smaller threshold 4d-8. -/
-theorem interior_protected_comparison {p q d : ℕ} (y : Sides p q)
-    (hd : 3≤d) (hn : d ≤ (p+1)+(q+1)) (hl : y.1 (Fin.last p) = 0) (hr : y.2 0 = 0)
-    (hj : 4*d-8 ≤ jumps (glue y)) :
-    outsideBall ((p+1)+1+(q+1)) (2*d-3) d (insertOne y false) +
-      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (glue y) +
-      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (fun _=>0) ≤
-      outsideBall ((p+1)+2+(q+1)) (2*d-3) d (insertTwo y false false) +
-      outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
-      outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) :=
-  interior_comparison_of_residual y hd hn
-    (interior_residual_protected_ge_benchmark y hd hl hr hj)
-
 /-- The precise obstruction at one exterior word to iterating the
 ordinary deletion inequality on the residual itself. -/
 theorem naive_residual_recursion_local_failure :
@@ -8344,65 +8318,6 @@ theorem even_constant_outside_upper (m r : ℕ) (hr : 1 ≤ r) :
     (outsideBall (m+3) (2*r) (r+2) (fun _=>0) +
       outsideBall (m+2) (2*r-2) (r+1) (fun _=>0))
 
-/-- The first even cutoff below H1 also admits a same-pair deletion if
-the shortened center has sufficiently many transitions. -/
-theorem even_endpoint_high_comparison {m r : ℕ} (y : Word (m+2)) (hr : 1 ≤ r)
-    (hy : 4*r+1 ≤ jumps y) :
-    outsideBall (m+3) (2*r) (r+2) (oneEndpoint y) +
-      outsideBall (m+2) (2*r-2) (r+1) y +
-      outsideBall (m+4) (2*r) (r+2) (fun _=>0) ≤
-    outsideBall (m+4) (2*r) (r+2) (twoEndpoint y) +
-      outsideBall (m+3) (2*r) (r+2) (fun _=>0) +
-      outsideBall (m+2) (2*r-2) (r+1) (fun _=>0) := by
-  have hY := endpoint_deletion_exact (k:=2*r) (d:=r+2) y (by omega) (by omega)
-  rw [show r+2-1=r+1 by omega] at hY
-  change outsideBall (m+4) (2*r) (r+2) (twoEndpoint y) =
-    outsideBall (m+3) (2*r) (r+2) (oneEndpoint y) +
-      outsideBall (m+2) (2*r-2) (r+1) y + _ + _ at hY
-  have hL := residual_lower_of_large_center y
-    (fun x => some (isOne (x (Fin.last (m+1))))) (fun _ => none) (k:=2*r) (d:=r+2)
-    (by omega) (by omega)
-  rw [show r+2-2=r by omega, ← ball_card_center (r:=r) y] at hL
-  have hC := even_constant_outside_upper m r hr
-  omega
-
-theorem even_interior_high_comparison {p q r : ℕ} (y : Sides p q) (hr : 1 ≤ r)
-    (hy : 4*r+1 ≤ jumps (glue y)) :
-    outsideBall ((p+1)+1+(q+1)) (2*r) (r+2) (insertOne y false) +
-      outsideBall ((p+1)+(q+1)) (2*r-2) (r+1) (glue y) +
-      outsideBall ((p+1)+2+(q+1)) (2*r) (r+2) (fun _=>0) ≤
-    outsideBall ((p+1)+2+(q+1)) (2*r) (r+2) (insertTwo y false false) +
-      outsideBall ((p+1)+1+(q+1)) (2*r) (r+2) (fun _=>0) +
-      outsideBall ((p+1)+(q+1)) (2*r-2) (r+1) (fun _=>0) := by
-  let n := (p+1)+(q+1)
-  let E : Sides p q ≃ Word n := appendChoice (p+1) (q+1)
-  let l (z : Word n) := some (isOne ((E.symm z).1 (Fin.last p)))
-  let u (z : Word n) := some (isOne ((E.symm z).2 0))
-  let f (z : Word n) :=
-    lowResidual (l z) (u z) (jumps z) (hammingDist z (glue y)) (2*r) (r+2)
-  have hG := residual_lower_of_large_center
-    (m:=(p+1)+q) (glue y) l u (k:=2*r) (d:=r+2) (by omega) (by omega)
-  rw [show r+2-2=r by omega] at hG
-  have hRes : (univ.filter (fun x : Word n => hammingDist x (fun _=>0) ≤ r)).card ≤
-      interiorResidual y (2*r) (r+2) := by
-    calc
-      _ = (univ.filter (fun x : Word n => hammingDist x (glue y) ≤ r)).card :=
-        ball_card_center (glue y)
-      _ ≤ ∑ z : Word n, f z := hG
-      _ = ∑ x : Sides p q, f (E x) := (E.sum_comp f).symm
-      _ ≤ _ := by
-        apply sum_le_sum
-        intro x _
-        simp only [f,l,u,E.symm_apply_apply]
-        exact Nat.le_add_right _ _
-  have hY := interior_deletion_exact (k:=2*r) (d:=r+2) y (by omega) (by omega)
-  rw [show r+2-1=r+1 by omega] at hY
-  have hC := even_constant_outside_upper (p+q) r hr
-  rw [show p+q+4=(p+1)+2+(q+1) by omega,
-    show p+q+3=(p+1)+1+(q+1) by omega,show p+q+2=(p+1)+(q+1) by omega] at hC
-  change (univ.filter (fun x : Word ((p+1)+(q+1)) => hammingDist x (fun _=>0) ≤ r)).card ≤ _ at hRes
-  omega
-
 end RunCounts.Deletion
 end
 
@@ -8702,28 +8617,6 @@ theorem all_constant_outside_upper (m k r : ℕ) (hk : 2 ≤ k) :
   simpa only [← Nat.add_assoc] using Nat.add_le_add_left h'
     (outsideBall (m+3) k (r+2) (fun _=>0) +
       outsideBall (m+2) (k-2) (r+1) (fun _=>0))
-
-/-- Every cutoff at least two admits a same-pair deletion if
-the shortened center has sufficiently many transitions. -/
-theorem all_endpoint_high_comparison {m k r : ℕ} (y : Word (m+2)) (hk : 2 ≤ k)
-    (hy : k+2*r < jumps y) :
-    outsideBall (m+3) k (r+2) (oneEndpoint y) +
-      outsideBall (m+2) (k-2) (r+1) y +
-      outsideBall (m+4) k (r+2) (fun _=>0) ≤
-    outsideBall (m+4) k (r+2) (twoEndpoint y) +
-      outsideBall (m+3) k (r+2) (fun _=>0) +
-      outsideBall (m+2) (k-2) (r+1) (fun _=>0) := by
-  have hY := endpoint_deletion_exact (k:=k) (d:=r+2) y (by omega) (by omega)
-  rw [show r+2-1=r+1 by omega] at hY
-  change outsideBall (m+4) k (r+2) (twoEndpoint y) =
-    outsideBall (m+3) k (r+2) (oneEndpoint y) +
-      outsideBall (m+2) (k-2) (r+1) y + _ + _ at hY
-  have hL := residual_lower_of_large_center y
-    (fun x => some (isOne (x (Fin.last (m+1))))) (fun _ => none) (k:=k) (d:=r+2)
-    (by omega) (by omega)
-  rw [show r+2-2=r by omega, ← ball_card_center_cutoff (r:=r) y] at hL
-  have hC := all_constant_outside_upper m k r hk
-  omega
 
 theorem all_interior_high_comparison {p q k r : ℕ} (y : Sides p q) (hk : 2 ≤ k)
     (hy : k+2*r < jumps (glue y)) :
@@ -9077,52 +8970,6 @@ private theorem single_flip_distance {m : ℕ} (y : Word (m+1)) (a : Fin (m+1)) 
       simp [binary_flip_ne]
     · simp [hi,Function.update_of_ne]
   exact (congrArg Finset.card h).trans (card_singleton a)
-
-/-- Each flat edge supplies a different distance-one word whose jump
-count does not go down. The center supplies one additional word. -/
-theorem terminal_small_layer_card {m : ℕ} (y : Word (m+1)) :
-    m+1-jumps y ≤
-      (univ.filter (fun x : Word (m+1) => hammingDist x y ≤ 1 ∧ jumps y ≤ jumps x)).card := by
-  classical
-  let A : Finset (Fin m) := univ.filter (fun i => y i.castSucc=y i.succ)
-  let f (i : Fin m) := Function.update y i.castSucc (y i.castSucc+1)
-  let T := univ.filter (fun x : Word (m+1) => hammingDist x y ≤ 1 ∧ jumps y ≤ jumps x)
-  have hA : A.card+jumps y=m := by
-    have hh := card_filter_add_card_filter_not (s:=(univ : Finset (Fin m)))
-      (fun i => y i.castSucc=y i.succ)
-    have hjump : (univ.filter (fun i : Fin m => y i.castSucc ≠ y i.succ)).card=jumps y := by
-      rw [adjacent_sum,card_filter]
-    rw [← hjump]
-    simpa only [A,card_univ,Fintype.card_fin] using hh
-  have hT : insert y (A.image f) ⊆ T := by
-    intro x hx
-    rcases mem_insert.mp hx with rfl | he
-    · exact mem_filter.mpr ⟨mem_univ _,by simp⟩
-    · obtain ⟨i,hi,rfl⟩ := mem_image.mp he
-      have hdist := single_flip_distance y i.castSucc
-      have hflat := (mem_filter.mp hi).2
-      have hchange : f i i.castSucc ≠ y i.castSucc := by simp [f,binary_flip_ne]
-      have hpen := HammingLocal.touched_flat_edge_penalty (f i) y i hflat (Or.inl hchange)
-      change hammingDist (f i) y = 1 at hdist
-      exact mem_filter.mpr ⟨mem_univ _,by omega,by omega⟩
-  have hnot : y ∉ A.image f := by
-    intro hm
-    obtain ⟨i,_,he⟩ := mem_image.mp hm
-    have hh := single_flip_distance y i.castSucc
-    change hammingDist (f i) y=1 at hh
-    rw [he,hammingDist_self] at hh
-    contradiction
-  have hinj : Function.Injective f := by
-    intro i j he
-    by_contra hne
-    have hidx : i.castSucc ≠ j.castSucc := fun eq => hne (Fin.castSucc_inj.mp eq)
-    have hh := congrFun he i.castSucc
-    simp only [f,Function.update_self,Function.update_of_ne hidx] at hh
-    exact binary_flip_ne _ hh
-  have hc := card_le_card hT
-  rw [card_insert_of_notMem hnot,card_image_of_injective A hinj] at hc
-  change _ ≤ T.card
-  omega
 
 end RunCounts.Deletion
 
@@ -10390,36 +10237,121 @@ private theorem jumps_shift_lower {m : ℕ} (y e : Word (m+1)) :
     fin_cases a <;> fin_cases b <;> fin_cases c <;> fin_cases d <;> decide
   exact localBound _ _ _ _
 
-private theorem run_class_shell {m r : ℕ} (y : Word (m+1)) (hr : 23 ≤ r)
+private def runOffsets : Finset (ℕ × ℕ) := {(0,3),(0,4),(0,5),(1,3),(1,4),(2,3)}
+
+private def extraBudget (A r : ℕ) :=
+  ∑ p ∈ runOffsets, (A+1+p.1).choose (r-p.2) * (r-p.1-1).choose (r-p.2-1)
+
+private theorem choose_step_bound {A r t k : ℕ} (hr : r ≤ A) (hk : k ≤ r) :
+    (A+t+1).choose k * (A+1-r) ≤ (A+t).choose k * (A+1) := by
+  let R := A+1-r
+  let D := A+t+1-k
+  have hDt : R+t ≤ D := by dsimp [R,D]; omega
+  have he : (A+t+1).choose k * D = (A+t).choose k * (A+t+1) :=
+    (Nat.choose_mul_succ_eq (A+t) k).symm
+  have hc : (A+t+1)*R ≤ (A+1)*D := by
+    calc
+      _ = (A+1)*R+t*R := by ring
+      _ ≤ (A+1)*R+t*(A+1) := Nat.add_le_add_left (Nat.mul_le_mul_left _ (Nat.sub_le _ _)) _
+      _ = (A+1)*(R+t) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ hDt
+  apply Nat.le_of_mul_le_mul_right (c:=D) _ (by dsimp [D]; omega)
+  change ((A+t+1).choose k*R)*D ≤ _
+  calc
+    _ = ((A+t+1).choose k*D)*R := by ring
+    _ = (A+t).choose k*((A+t+1)*R) := by rw [he]; ring
+    _ ≤ (A+t).choose k*((A+1)*D) := Nat.mul_le_mul_left _ hc
+    _ = _ := by ring
+
+private theorem extraBudget_descend {A r : ℕ} (h : (A+1).choose r ≤ extraBudget (A+1) r) :
+    A.choose r ≤ extraBudget A r := by
+  by_cases hr : r ≤ A
+  · have hsum : extraBudget (A+1) r * (A+1-r) ≤ extraBudget A r * (A+1) := by
+      unfold extraBudget
+      rw [sum_mul,sum_mul]
+      apply sum_le_sum
+      intro ⟨i,j⟩ _
+      have hc := choose_step_bound (A:=A) (r:=r) (t:=1+i) (k:=r-j) hr (Nat.sub_le _ _)
+      rw [show A+(1+i)+1=A+1+1+i by omega,
+        show A+(1+i)=A+1+i by omega] at hc
+      simpa only [Nat.mul_right_comm] using
+        Nat.mul_le_mul_right ((r-i-1).choose (r-j-1)) hc
+    apply Nat.le_of_mul_le_mul_right (c:=A+1) _ (by omega)
+    rw [Nat.choose_mul_succ_eq]
+    exact (Nat.mul_le_mul_right _ h).trans hsum
+  · rw [Nat.choose_eq_zero_of_lt (by omega)]
+    exact Nat.zero_le _
+
+private theorem six_run_budget (N r : ℕ) (hr : 18 ≤ r) (hr' : r < 23) (hn : N ≤ 12*r) :
+    (N-r-2).choose r ≤ extraBudget (N-r-2) r := by
+  have htop : (11*r-2).choose r ≤ extraBudget (11*r-2) r := by
+    interval_cases r <;>
+      norm_num [extraBudget, runOffsets, sum_insert, Nat.choose_eq_descFactorial_div_factorial,
+        Nat.descFactorial,Nat.factorial]
+  have hdown (D A : ℕ) (e : A+D=11*r-2) : A.choose r ≤ extraBudget A r := by
+    induction D generalizing A with
+    | zero => simpa using (show A=11*r-2 by omega) ▸ htop
+    | succ D ih => exact extraBudget_descend (ih (A+1) (by omega))
+  exact hdown (11*r-2-(N-r-2)) _ (by omega)
+private theorem run_class_shell {m r : ℕ} (y : Word (m+1)) (hr : 18 ≤ r)
     (hN : m+1 ≤ 12*r) (hJ : 4*r-4 ≤ jumps y) :
     (m+1-r-2).choose r ≤ outsideBall (m+1) (2*r+1) r y := by
+  classical
   have hm := card_le_card (subset_univ (changeEdges y))
   rw [changeEdges_card,card_univ,Fintype.card_fin] at hm
+  let A := m+1-r-2
   let E : Word (m+1) ≃ Word (m+1) :=
     ⟨fun e i => e i+y i, fun x i => x i-y i,
       by intro x; funext i; simp, by intro x; funext i; simp⟩
-  let Q := univ.filter (fun x : Word (m+1) =>
-    x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x+1=(r-2)+(r-3))
-  have hQ : Q.card=(m+1-r-1).choose (r-3)*(r-1).choose 3 := by
-    have h := card_project_run_class m (m+1-r) r (r-2) (r-3) 0
-      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr (by omega))
-    change Q.card=_ at h
-    rw [show r-2-1=r-3 by omega,show r-3-1=r-4 by omega,
-      show (r-1).choose (r-4)=(r-1).choose 3 from by
-        rw [← Nat.choose_symm (show r-4 ≤ r-1 by omega)]
-        congr 1
-        omega] at h
-    exact h
-  apply (three_run_budget (m+1) r hr hN).trans
-  rw [←hQ]
+  let Q (p : ℕ × ℕ) := univ.filter (fun x : Word (m+1) =>
+    x 0=0 ∧ hammingDist x (fun _=>0)=r-p.1 ∧ jumps x+1=(r-p.2+1)+(r-p.2))
+  have hb {p : ℕ × ℕ} (hp : p ∈ runOffsets) :
+      p.1 ≤ 2 ∧ 3 ≤ p.2 ∧ p.2 ≤ 5 := by
+    simp only [runOffsets,mem_insert,mem_singleton] at hp
+    rcases hp with h | h | h | h | h | h <;> rw [h] <;> decide
+  have hc (p : ℕ × ℕ) (hp : p ∈ runOffsets) :
+      (Q p).card=(A+1+p.1).choose (r-p.2) * (r-p.1-1).choose (r-p.2-1) := by
+    have hi := hb hp
+    have h := card_project_run_class m (m+1-(r-p.1)) (r-p.1) (r-p.2+1) (r-p.2) 0
+      (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inr rfl)
+    change (Q p).card=_ at h
+    simpa only [A,show m+1-(r-p.1)-1=m+1-r-2+1+p.1 by omega,
+      Nat.add_sub_cancel_right] using h
+  have hpairs : (↑runOffsets : Set (ℕ × ℕ)).PairwiseDisjoint Q := by
+    intro a ha b hb' hab
+    apply Finset.disjoint_left.mpr
+    intro x hx hx'
+    have hA := hb ha
+    have hB := hb hb'
+    obtain ⟨_,h1,h2⟩ := (mem_filter.mp hx).2
+    obtain ⟨_,h3,h4⟩ := (mem_filter.mp hx').2
+    apply hab
+    exact Prod.ext (by omega) (by omega)
+  have hB : A.choose r ≤ extraBudget A r := by
+    by_cases hr' : r < 23
+    · exact six_run_budget (m+1) r hr hr' hN
+    · refine (three_run_budget (m+1) r (by omega) hN).trans ?_
+      rw [show (r-1).choose 3 = (r-1).choose (r-3-1) from by
+        rw [← Nat.choose_symm (show 3 ≤ r-1 by omega)]
+        congr 1, show m+1-r-1=A+1+0 by dsimp [A]; omega]
+      exact single_le_sum (f:=fun p : ℕ × ℕ =>
+        (A+1+p.1).choose (r-p.2) * (r-p.1-1).choose (r-p.2-1))
+        (fun p _ => Nat.zero_le _) (show (0,3) ∈ runOffsets by simp [runOffsets])
+  have hs : (runOffsets.biUnion Q).card=extraBudget A r := by
+    rw [card_biUnion hpairs]
+    exact sum_congr rfl hc
+  apply hB.trans
+  rw [←hs]
   unfold outsideBall
   refine card_le_card_of_injOn E (fun x hx => ?_) E.injective.injOn
+  obtain ⟨p,hp,hx⟩ := mem_biUnion.mp hx
   obtain ⟨_,hh,hj⟩ := (mem_filter.mp hx).2
   have he := hammingDist_comp (x:=x) (y:=fun _ => (0:Fin 2))
     (fun i b => b+y i) (fun _ _ _ h => add_right_cancel h)
-  have hdist : hammingDist (E x) y = r := by
+  have hdist : hammingDist (E x) y = r-p.1 := by
     simpa only [E,Equiv.coe_fn_mk,zero_add,hh] using he
   have hj' : jumps y ≤ jumps (E x)+jumps x := jumps_shift_lower y x
+  have h := hb hp
   exact mem_filter.mpr ⟨mem_univ _, by omega, by omega⟩
 
 private theorem choose_add_upper (B t q : ℕ) :
@@ -10601,10 +10533,10 @@ private def sparseLength (r j : ℕ) : ℕ := r+3+8*j*j*r+2*r*r
 private def longSparseCenter (n d j : ℕ) : Prop := 8 ≤ j ∧ sparseLength (d-2) j+2 ≤ n
 
 private def largeShell (N d J : ℕ) : Prop :=
-  (25 ≤ d ∧ N ≤ 12*(d-2) ∧ 4*(d-2)-4 ≤ J) ∨ (6 ≤ J ∧ sparseLength (d-2) J ≤ N)
+  (20 ≤ d ∧ N ≤ 12*(d-2) ∧ 4*(d-2)-4 ≤ J) ∨ (6 ≤ J ∧ sparseLength (d-2) J ≤ N)
 
 private theorem largeShell_after_cut {N d J j : ℕ}
-    (h : (25 ≤ d ∧ N ≤ 12*(d-2) ∧ 4*d-10 ≤ J) ∨ (8 ≤ J ∧ sparseLength (d-2) J+2 ≤ N))
+    (h : (20 ≤ d ∧ N ≤ 12*(d-2) ∧ 4*d-10 ≤ J) ∨ (8 ≤ J ∧ sparseLength (d-2) J+2 ≤ N))
     (hl : J ≤ j+2) (hu : j ≤ J) :
     largeShell (N-2) d j := by
   rcases h with ⟨hd,hn,hj⟩|⟨hj,hn⟩
@@ -11849,7 +11781,7 @@ private theorem large_third_step_interior {p q d : ℕ} (y : Word ((p+1)+2+(q+1)
 
 private theorem r5_h1_shell_cut {n d : ℕ} (hd : 4 ≤ d) (hn : 2*d+2 < n)
     (y : Word n) (hf : ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j)
-    (hJ : (25 ≤ d ∧ n ≤ 12*(d-2) ∧ 4*d-10 ≤ jumps y) ∨
+    (hJ : (20 ≤ d ∧ n ≤ 12*(d-2) ∧ 4*d-10 ≤ jumps y) ∨
       (8 ≤ jumps y ∧ sparseLength (d-2) (jumps y)+2 ≤ n)) : DiagonalStep d y := by
   obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
   obtain ⟨i,j,hij,hpair⟩ := hf
@@ -11933,7 +11865,7 @@ def H1 : Prop :=
         (jumps v=3 ∨ (jumps v=2 ∧ ∀ i : Fin (p+1+q), v i.castSucc≠v i.succ → i.val=0 ∨ i.val+1=p+1+q)))))) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
     2 ≤ jumps y →
-    (¬ ((25 ≤ d ∧ (jumps y = 4*d-9 ∨ jumps y = 4*d-10)) ∨ longSparseCenter n d (jumps y))) →
+    (¬ ((20 ≤ d ∧ (jumps y = 4*d-9 ∨ jumps y = 4*d-10)) ∨ longSparseCenter n d (jumps y))) →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
       (∀ a : Fin (n-1), ∃ b : Fin n,
@@ -12101,7 +12033,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
                 rintro ⟨p,q,e,hpair,hj',he⟩
                 exact hin ⟨p,q,e,hpair,Or.inr (Or.inl ⟨h4,hj',he⟩)⟩)
               by_cases hLow : 2 ≤ jumps y
-              · by_cases hlarge : (25 ≤ d ∧ (jumps y = 4*d-9 ∨ jumps y = 4*d-10)) ∨ longSparseCenter n d (jumps y)
+              · by_cases hlarge : (20 ≤ d ∧ (jumps y = 4*d-9 ∨ jumps y = 4*d-10)) ∨ longSparseCenter n d (jumps y)
                 · obtain ⟨u,v,h⟩ := ThirdDiagonal.r5_h1_shell_cut h4 hn' y hf (by
                     rcases hlarge with ⟨hd,hj⟩|hLong
                     · have hnBound := hLength (by omega)
