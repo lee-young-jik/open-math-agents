@@ -10850,7 +10850,7 @@ case follow the argument of @Ho2ru in the public problem brief.
 section
 open Finset
 
-namespace RadiusThreeSelection
+namespace FlatPairSelection
 
 private def hit {m : ℕ} (S : Finset (Fin m)) (a : ℕ) : Prop :=
   ∃ i ∈ S, (i : ℕ) = a
@@ -10947,9 +10947,9 @@ private theorem three_window {m : ℕ} (S : Finset (Fin m)) (hm : 8 ≤ m)
   have H := at_most_three (by omega) (by omega) (by omega) hL hA hB hR
   omega
 
-end RadiusThreeSelection
+end FlatPairSelection
 
-namespace RadiusThreeSelection
+namespace FlatPairSelection
 
 open OMA.S_mo_491521
 
@@ -11006,9 +11006,9 @@ private theorem trim_count {p q : ℕ} (y : Fin ((p+1)+2+(q+1)) → Fin 2)
   generalize y ⟨p+3,by omega⟩ = C
   fin_cases A <;> fin_cases B <;> fin_cases C <;> simp <;> omega
 
-end RadiusThreeSelection
+end FlatPairSelection
 
-namespace RadiusThreeSelection
+namespace FlatPairSelection
 
 open OMA.S_mo_491521
 
@@ -11070,9 +11070,9 @@ private theorem end_only_of_two {m : ℕ} (v : Fin (m+1) → Fin 2) (hm : 2 ≤ 
   · exact Or.inl rfl
   · exact Or.inr (by simp [R]; omega)
 
-end RadiusThreeSelection
+end FlatPairSelection
 
-namespace RadiusThreeSelection
+namespace FlatPairSelection
 
 open OMA.S_mo_491521
 
@@ -11169,9 +11169,105 @@ private theorem choose {m : ℕ} (y : Fin (m+1) → Fin 2) (hm : 8 ≤ m)
     have h2 : jumps v=2 := by have := hEnds.1; omega
     exact Or.inr ⟨hsame,Or.inr ⟨h2,hEnds.2 h2⟩⟩
 
-end RadiusThreeSelection
+end FlatPairSelection
 
 end
+
+namespace FlatPairSelection
+
+open OMA.S_mo_491521
+
+private theorem terminal_trim_bound {m : ℕ} (y : Fin (m+3) → Fin 2)
+    (hf : y ⟨m+1,by omega⟩ = y ⟨m+2,by omega⟩) :
+    jumps y ≤ jumps (fun i : Fin (m+1) => y (i.castAdd 2))+1 := by
+  let l (i : Fin (m+1)) := y (i.castAdd 2)
+  let b (i : Fin 2) := y (i.natAdd (m+1))
+  have he : Fin.append l b=y := Fin.append_castAdd_natAdd (m:=m+1) (n:=2) (f:=y)
+  have hb : jumps b=0 := by
+    rw [R5Endpoint.R5PathEdges.adjacent_sum]
+    simp only [Fin.sum_univ_one]
+    change (if y ⟨m+1,by omega⟩ ≠ y ⟨m+2,by omega⟩ then 1 else 0)=0
+    simp [hf]
+  change jumps y ≤ jumps l+1
+  conv_lhs => rw [←he]
+  rw [R5Endpoint.RunCounts.jumps_append l b,hb,Nat.add_zero]
+  split <;> omega
+
+private theorem reverse_jump_count {m : ℕ} (e : Fin (m+1) → Fin 2) :
+    jumps (fun i => e i.rev) = jumps e := by
+  rw [R5Endpoint.R5PathEdges.adjacent_sum,R5Endpoint.R5PathEdges.adjacent_sum]
+  apply Fintype.sum_equiv Fin.revPerm
+  intro i
+  simp only [Fin.rev_succ,Fin.rev_castSucc,Fin.revPerm_apply]
+  exact if_congr ne_comm rfl rfl
+
+private theorem high_transition_domain {n d : ℕ} (hd : 4≤d) (hn : 2*d+2<n)
+    (y : Fin n → Fin 2)
+    (hEnd : ¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
+      4*d-9 ≤ jumps (fun a : Fin (n-2) => y ⟨a.val,by have := a.isLt; omega⟩)))
+    (hStart : ¬ (y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
+      4*d-9 ≤ jumps (fun a : Fin (n-2) => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev)))
+    (hInterior : ¬ ∃ p q : ℕ, ∃ e : n=(p+1)+2+(q+1),
+      let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast e.symm i)
+      let v := trim z
+      z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+        (4*d-8 ≤ jumps v ∨ (4*d-10 ≤ jumps v ∧ z ⟨p,by omega⟩ = z ⟨p+3,by omega⟩)))
+    (hf : ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j) :
+    jumps y < 4*d-8 := by
+  by_contra! hJ
+  obtain ⟨i,j,hij,hpair⟩ := hf
+  by_cases hright : i.val+2=n
+  · have hi : i = (⟨n-2,by omega⟩ : Fin n) := Fin.ext (by simp; omega)
+    have hj : j = (⟨n-1,by omega⟩ : Fin n) := Fin.ext (by simp; omega)
+    have he : y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ := by
+      simpa only [←hi,←hj] using hpair
+    apply hEnd
+    refine ⟨he,?_⟩
+    obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
+    have h := terminal_trim_bound y (by
+      convert he using 2 <;> apply Fin.ext <;> simp <;> omega)
+    have hcast : (fun i : Fin (m+1) => y (i.castAdd 2)) =
+        (fun a : Fin (m+3-2) => y ⟨a.val,by have := a.isLt; omega⟩) := rfl
+    rw [hcast] at h
+    omega
+  by_cases hleft : i.val=0
+  · obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
+    let z : Fin (m+3) → Fin 2 := fun i => y i.rev
+    have hRev : jumps z=jumps y := reverse_jump_count (m:=m+2) y
+    have hi : (⟨m+1,by omega⟩ : Fin (m+3)).rev=j := Fin.ext (by simp; omega)
+    have hj : (⟨m+2,by omega⟩ : Fin (m+3)).rev=i := Fin.ext (by simp; omega)
+    have he : z ⟨m+1,by omega⟩=z ⟨m+2,by omega⟩ := by
+      simpa only [z,hi,hj] using hpair.symm
+    have h := terminal_trim_bound z he
+    rw [hRev] at h
+    apply hStart
+    refine ⟨?_,?_⟩
+    · convert he using 2 <;> apply Fin.ext <;> simp <;> omega
+    · change 4*d-9 ≤ jumps (fun a : Fin (m+1) => z (a.castAdd 2))
+      omega
+  let p := i.val-1
+  let q := n-i.val-3
+  have hp : p+1=i.val := by dsimp [p]; omega
+  have he : n=(p+1)+2+(q+1) := by dsimp [q]; have := j.isLt; omega
+  let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun a => y (Fin.cast he.symm a)
+  have hpair' : z ⟨p+1,by omega⟩=z ⟨p+2,by omega⟩ := by
+    have hi : (Fin.cast he.symm ⟨p+1,by omega⟩ : Fin n)=i := Fin.ext hp
+    have hj : (Fin.cast he.symm ⟨p+2,by omega⟩ : Fin n)=j := Fin.ext (by simp; omega)
+    simpa only [z,hi,hj] using hpair
+  have hcast {a b : ℕ} (h : a=b) (w : Fin a → Fin 2) :
+      jumps (fun i : Fin b => w (Fin.cast h.symm i)) = jumps w := by subst b; rfl
+  have hc := trim_count z hpair'
+  rw [show jumps z=jumps y from hcast he y] at hc
+  apply hInterior
+  refine ⟨p,q,he,hpair',?_⟩
+  change 4*d-8 ≤ jumps (trim z) ∨
+    (4*d-10 ≤ jumps (trim z) ∧ z ⟨p,by omega⟩=z ⟨p+3,by omega⟩)
+  split at hc
+  · rename_i h
+    exact Or.inr ⟨by omega,h.2⟩
+  · exact Or.inl (by omega)
+
+end FlatPairSelection
 
 namespace OMA.R_mo_491521_R5
 
@@ -11181,6 +11277,7 @@ def H1 : Prop :=
   let F (n k d : ℕ) (y : Fin n → Fin 2) :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d ∧ k < jumps x)).card
   ∀ (n d : ℕ), 4 ≤ d → ∀ (hn : 2*d+2 < n) (y : Fin n → Fin 2),
+    jumps y < 4*d-8 →
     (¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
@@ -11347,12 +11444,20 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
                     simp
                   rw [h₀,h₁]
                   exact he.symm
-                obtain ⟨p,q,e,hpair,hJ⟩ := RadiusThreeSelection.choose y (by omega) hL hR hf
+                obtain ⟨p,q,e,hpair,hJ⟩ := FlatPairSelection.choose y (by omega) hL hR hf
                 refine hin ⟨p,q,e,hpair,?_⟩
                 rcases hJ with h | ⟨hG,hJ⟩
                 · exact Or.inl h
                 · exact Or.inr (Or.inr ⟨rfl,hG,hJ⟩)
-              obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hl hleft hin hf
+              have hJ : jumps y < 4*d-8 :=
+                FlatPairSelection.high_transition_domain h4 hn' y
+                  (fun ⟨hpair,hJ⟩ => hl ⟨hpair,Or.inr (Or.inl ⟨h4,hJ⟩)⟩)
+                  (fun ⟨hpair,hJ⟩ => hleft ⟨hpair,Or.inr (Or.inl ⟨h4,hJ⟩)⟩)
+                  (by
+                    rintro ⟨p,q,e,hpair,h | ⟨h,he⟩⟩
+                    · exact hin ⟨p,q,e,hpair,Or.inl h⟩
+                    · exact hin ⟨p,q,e,hpair,Or.inr (Or.inl ⟨h4,h,he⟩)⟩) hf
+              obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hJ hl hleft hin hf
               refine ⟨u,v,?_⟩
               rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
       · have hn' : 2*d+1<n := by omega
