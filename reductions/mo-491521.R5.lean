@@ -11413,7 +11413,8 @@ open Finset OMA.S_mo_491521 R5Endpoint R5Endpoint.RunCounts R5Endpoint.RunCounts
 
 private def lowRange (n d J : ℕ) : Prop :=
   2 ≤ J ∧ J ≤ 3 ∧
-    ((d-2=2 ∧ 58 ≤ n) ∨ (3≤d-2 ∧ (d-2)+4+92*(d-2)+2*(d-2)*(d-2) ≤ n))
+    ((d-2=2 ∧ (if J=2 then 13 else 33)+6 ≤ n) ∨
+     (3≤d-2 ∧ (d-2)+4+2*(if J=2 then 17 else 32)*(d-2)+2*(d-2)*(d-2) ≤ n))
 
 private def resolvedRanges (n d J : ℕ) : Prop :=
   (((12 ≤ d ∧ (J=4*d-9 ∨ J=4*d-10)) ∨ longSparseCenter n d J) ∨ longGuardedCenter n d J) ∨

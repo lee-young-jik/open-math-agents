@@ -2592,57 +2592,64 @@ end ThirdDiagonal
 
 namespace LowTransition
 
-/-- The outer layers beyond the benchmark leave r−1 Pascal terms
-to cover losses, even when the center has three transitions. -/
-theorem three_layers (r J benchmark gap cost outerGood adjacentGood innerGood : ℕ)
-    (hJ : J ≤ 3)
-    (outer : benchmark+gap ≤ outerGood+(J-1)*gap+28*cost)
-    (adjacent : (r-1)*gap ≤ adjacentGood+16*r*cost)
-    (inner : gap ≤ innerGood+16*cost)
-    (budget : 46*cost ≤ gap) (hr3 : 3 ≤ r) :
-    benchmark ≤ outerGood+adjacentGood+innerGood := by
-  have hpay := Nat.mul_le_mul_right cost (show 44+16*r ≤ 46*(r-1) by omega)
-  have hcost := (Nat.mul_le_mul_left (r-1) budget)
-  have hAll : (44+16*r)*cost ≤ (r-1)*gap := by
+private def markCap (J D : ℕ) : ℕ := 2*J+2-D
+private def gapRate (J : ℕ) : ℕ := if J=2 then 17 else 32
+private def gapTwo (J : ℕ) : ℕ := if J=2 then 13 else 33
+
+private theorem mark_coeff {J D r : ℕ} (hJ : 2≤J) (hj : J≤3)
+    (hD : D≤J-1) (hr : 3≤r) :
+    (markCap J D).choose 2 + 2*r*markCap J D + 2*markCap J D ≤
+      gapRate J*(r+1-D) := by
+  interval_cases J <;> interval_cases D <;> norm_num [markCap,gapRate,Nat.choose] <;> omega
+
+private theorem mark_coeff_two {J D : ℕ} (hJ : 2≤J) (hj : J≤3)
+    (hD : D≤J-1) :
+    (markCap J D).choose 2 + 3*markCap J D ≤ gapTwo J*(3-D) := by
+  interval_cases J <;> interval_cases D <;> decide
+
+private theorem paid_layers (r D C P K M G U V : ℕ)
+    (hr : 2≤r) (hD : D≤r+1)
+    (outer : C+P ≤ G+D*P+M.choose 2*K)
+    (adjacent : (r-1)*P ≤ U+2*r*M*K)
+    (inner : P ≤ V+2*M*K)
+    (cost : (M.choose 2+2*r*M+2*M)*K ≤ (r+1-D)*P) :
+    C≤G+U+V := by
+  have hsum : (r+1-D)*P+D*P=(r-1)*P+P+P := by
     calc
-      _ ≤ (46*(r-1))*cost := hpay
-      _ = (r-1)*(46*cost) := by ring
-      _ ≤ _ := hcost
-  have hJgap := Nat.mul_le_mul_right gap (show J-1≤2 by omega)
-  simp only [Nat.add_mul] at hAll
+      _ = (r+1)*P := by rw [← Nat.add_mul,Nat.sub_add_cancel hD]
+      _ = _ := by rw [← show r-1+1+1=r+1 by omega,Nat.add_mul,Nat.add_mul,Nat.one_mul]
+  simp only [Nat.add_mul] at cost
   omega
 
-/-- At radius two, every adjacent error pair containing a particular
-mark is one of the at most two incident pairs, while an isolated
-error on the inner layer can occur at a mark in at most one word. -/
-theorem three_layers_two (J benchmark gap outerGood adjacentGood innerGood : ℕ)
-    (hJ : J ≤ 3)
-    (outer : benchmark+gap ≤ outerGood+(J-1)*gap+28)
-    (adjacent : gap ≤ adjacentGood+16)
-    (inner : gap ≤ innerGood+8)
-    (budget : 52 ≤ gap) :
-    benchmark ≤ outerGood+adjacentGood+innerGood := by
-  have hJgap := Nat.mul_le_mul_right gap (show J-1≤2 by omega)
+private theorem paid_layers_two (D C P M G U V : ℕ)
+    (hD : D≤3)
+    (outer : C+P ≤ G+D*P+M.choose 2)
+    (adjacent : P ≤ U+2*M)
+    (inner : P ≤ V+M)
+    (cost : M.choose 2+3*M ≤ (3-D)*P) :
+    C≤G+U+V := by
+  have hsum : (3-D)*P+D*P=3*P := by rw [← Nat.add_mul,Nat.sub_add_cancel hD]
   omega
 
-theorem choose_gap_budget {N r : ℕ} (hr : 3 ≤ r)
-    (hN : r+2+92*r+2*r*r ≤ N)
+private theorem choose_gap_with_rate {N r c : ℕ} (hr : 3 ≤ r)
+    (hN : r+2+(2*c)*r+2*r*r ≤ N)
     (hShift : (N-2).choose (r-2) ≤ 2*(N-r-2).choose (r-2)) :
-    46*(N-2).choose (r-2) ≤ (N-r-2).choose (r-1) := by
+    c*(N-2).choose (r-2) ≤ (N-r-2).choose (r-1) := by
   let B := N-r-2
-  have h : 92*B.choose (r-2) ≤ B.choose (r-1) := by
+  have h : (2*c)*B.choose (r-2) ≤ B.choose (r-1) := by
     have hrel := Nat.choose_succ_right_eq B (r-2)
     rw [show r-2+1=r-1 by omega] at hrel
     apply Nat.le_of_mul_le_mul_right (c:=r-1) _ (by omega)
-    rw [hrel,show 92*B.choose (r-2)*(r-1) = B.choose (r-2)*(92*(r-1)) by ring]
+    rw [hrel,show (2*c)*B.choose (r-2)*(r-1) = B.choose (r-2)*((2*c)*(r-1)) by ring]
     apply Nat.mul_le_mul_left
-    have hQuadratic := Nat.mul_le_mul_left (2*r) (show 1≤r by omega)
-    rw [Nat.mul_one] at hQuadratic
-    dsimp [B]
+    have hq := Nat.mul_le_mul_left (2*r) (show 1≤r by omega)
+    rw [Nat.mul_one] at hq
+    have hc := Nat.mul_le_mul_left (2*c) (show r-1≤r by omega)
+    dsimp only [B]
     omega
   calc
-    _ ≤ 46*(2*(N-r-2).choose (r-2)) := Nat.mul_le_mul_left _ hShift
-    _ = 92*(N-r-2).choose (r-2) := by ring
+    _ ≤ c*(2*(N-r-2).choose (r-2)) := Nat.mul_le_mul_left _ hShift
+    _ = (2*c)*(N-r-2).choose (r-2) := by ring
     _ ≤ _ := h
 
 end LowTransition
@@ -3017,25 +3024,40 @@ namespace R5Endpoint.RunCounts.Deletion
 
 /-- The isolated outer layer loses one Pascal term per double-change
 site, plus a fixed-error term for every pair of marked coordinates. -/
+private theorem guarded_mark_card {m : ℕ} (y : Word (m+1)) (a b : Fin (m+1)) :
+    ((leftChanges y∪rightChanges y)∪{a,b}).card ≤
+      LowTransition.markCap (jumps y) (twoChangeSites y).card := by
+  have h := card_union_add_card_inter (leftChanges y) (rightChanges y)
+  rw [show (leftChanges y).card=jumps y by simp [leftChanges,changeEdges_card],
+    show (rightChanges y).card=jumps y by simp [rightChanges,changeEdges_card]] at h
+  change (leftChanges y∪rightChanges y).card + (twoChangeSites y).card = _ at h
+  have hb := card_union_le (leftChanges y∪rightChanges y) ({a,b} : Finset (Fin (m+1)))
+  have hp := card_insert_le a ({b} : Finset (Fin (m+1)))
+  rw [card_singleton] at hp
+  unfold LowTransition.markCap
+  omega
+
+private theorem double_card_bound {m : ℕ} (y : Word (m+1)) (hJ : 2≤jumps y) :
+    (twoChangeSites y).card ≤ jumps y-1 := by
+  have h := component_parameters y (by omega)
+  dsimp only at h
+  omega
+
 theorem low_transition_isolated_loss {m r : ℕ} (hr : 2≤r) (hn : r+2≤ m+1)
-    (y : Word (m+1)) (hJ : 2≤jumps y) (hJ' : jumps y≤3)
+    (y : Word (m+1)) (hJ : 2≤jumps y)
     (a b : Fin (m+1)) (ha : a∉leftChanges y∪rightChanges y)
     (hb : b∉leftChanges y∪rightChanges y) :
     (univ.filter fun x : Word (m+1) =>
       x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧
         jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1).card ≤
-      (jumps y-1)*(m+1-r-2).choose (r-1) + 28*(m+1-2).choose (r-2) := by
+      (twoChangeSites y).card*(m+1-r-2).choose (r-1) +
+        (LowTransition.markCap (jumps y) (twoChangeSites y).card).choose 2*(m+1-2).choose (r-2) := by
   classical
   let S := (leftChanges y∪rightChanges y)∪{a,b}
   let D := twoChangeSites y
   let A (i : Fin (m+1)) := univ.filter fun x : Word (m+1) =>
     x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧ x i=1
   let B (P : Finset (Fin (m+1))) := pinned r P
-  have hD : D.card≤jumps y-1 := by
-    have h := component_parameters y (by omega)
-    dsimp only at h
-    change (twoChangeSites y).card ≤ _
-    omega
   have hA (i : Fin (m+1)) (hi : i∈D) : (A i).card≤(m+1-r-2).choose (r-1) := by
     obtain ⟨hl,hr'⟩ := mem_inter.mp hi
     have hL : i.val≠0 := fun h => zero_not_leftChanges y ((Fin.ext h : i=0) ▸ hl)
@@ -3046,15 +3068,7 @@ theorem low_transition_isolated_loss {m r : ℕ} (hr : 2≤r) (hn : r+2≤ m+1)
     have hh := pinned_card (w:=r) P
     rw [(mem_powersetCard.mp hp).2,if_pos hr] at hh
     exact hh
-  have hS : S.card ≤ 8 := by
-    have h := card_union_le (leftChanges y) (rightChanges y)
-    rw [show (leftChanges y).card=jumps y by simp [leftChanges,changeEdges_card],
-      show (rightChanges y).card=jumps y by simp [rightChanges,changeEdges_card]] at h
-    have hb := card_union_le (leftChanges y∪rightChanges y) ({a,b} : Finset (Fin (m+1)))
-    have hp := card_insert_le a ({b} : Finset (Fin (m+1)))
-    rw [card_singleton] at hp
-    change S.card≤_ at hb
-    omega
+  have hS := guarded_mark_card y a b
   have inc : (univ.filter fun x : Word (m+1) =>
       x 0=0 ∧ hammingDist x (fun _=>0)=r ∧ jumps x=2*r ∧
         jumps (fun i => x i+y i)+(if x a=0 ∧ x b=0 then 2 else 0)≤2*r+1) ⊆
@@ -3069,10 +3083,10 @@ theorem low_transition_isolated_loss {m r : ℕ} (hr : 2≤r) (hn : r+2≤ m+1)
         mem_filter.mpr ⟨mem_univ _,hW,fun i hi => (mem_filter.mp (hSub hi)).2⟩⟩
     · have hi1 : x i=1 := Fin.ext (by have := (x i).isLt; have h : (x i).val≠0 := fun h => hix (Fin.ext h); omega)
       exact mem_union_left _ (mem_biUnion.mpr ⟨i,hi,mem_filter.mpr ⟨mem_univ _,h0,hW,hJx,hi1⟩⟩)
-  have hLeft := (card_biUnion_le_card_mul D A _ hA).trans (Nat.mul_le_mul_right _ hD)
-  have hPc : (S.powersetCard 2).card≤28 := by
+  have hLeft := card_biUnion_le_card_mul D A _ hA
+  have hPc : (S.powersetCard 2).card≤(LowTransition.markCap (jumps y) D.card).choose 2 := by
     rw [card_powersetCard]
-    exact (Nat.choose_le_choose 2 hS).trans (by decide)
+    exact Nat.choose_le_choose 2 hS
   have hRight := (card_biUnion_le_card_mul (S.powersetCard 2) B _ hB).trans (Nat.mul_le_mul_right _ hPc)
   exact (card_le_card inc).trans ((card_union_le _ _).trans (Nat.add_le_add hLeft hRight))
 
@@ -3255,14 +3269,15 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
     (hr : 2 ≤ r) (hJ : 2 ≤ jumps y) (hJ' : jumps y ≤ 3)
     (a b : Fin (m+1)) (za : y a=0) (zb : y b=0)
     (ha : a∉leftChanges y∪rightChanges y) (hb : b∉leftChanges y∪rightChanges y)
-    (hN : (r=2 ∧ 56 ≤ m+1) ∨ (3≤r ∧ r+2+92*r+2*r*r ≤ m+1)) :
+    (hN : (r=2 ∧ LowTransition.gapTwo (jumps y)+4 ≤ m+1) ∨
+      (3≤r ∧ r+2+2*LowTransition.gapRate (jumps y)*r+2*r*r ≤ m+1)) :
     (m+1-r-2).choose r ≤ (univ.filter fun x : Word (m+1) =>
       hammingDist x y ≤ r ∧ 2*r+1 < jumps x + (if x a=0 ∧ x b=0 then 2 else 0)).card := by
   classical
   have hLen : 2*r+2 ≤ m+1 := by
     rcases hN with ⟨h,h'⟩|⟨h,h'⟩
-    · omega
-    · omega
+    · by_cases hj : jumps y=2 <;> simp [LowTransition.gapTwo,hj] at h' <;> omega
+    · by_cases hj : jumps y=2 <;> simp [LowTransition.gapRate,hj] at h' <;> omega
   let C := (m+1-r-2).choose r
   let P := (m+1-r-2).choose (r-1)
   let K := (m+1-2).choose (r-2)
@@ -3272,6 +3287,9 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
     ⟨fun e i=>e i+y i, fun x i=>x i-y i,
       by intro x; funext i; simp, by intro x; funext i; simp⟩
   let S := (leftChanges y∪rightChanges y)∪{a,b}
+  let D := (twoChangeSites y).card
+  let M := LowTransition.markCap (jumps y) D
+  have hD : D≤jumps y-1 := double_card_bound y hJ
   let Q := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x=2*r
   let A := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r ∧ jumps x+2=2*r
   let I := univ.filter fun x : Word (m+1) => x 0=0 ∧ W x=r-1 ∧ jumps x+2=2*r
@@ -3318,17 +3336,9 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
       exact and_congr_right (fun _ => and_congr_right (fun _ => ⟨by omega,by omega⟩))
     rw [hsets,hx,Nat.choose_self,Nat.mul_one]
     exact Nat.choose_le_choose _ (by omega)
-  have hS : S.card ≤ 8 := by
-    have h := card_union_le (leftChanges y) (rightChanges y)
-    rw [show (leftChanges y).card=jumps y by simp [leftChanges,changeEdges_card],
-      show (rightChanges y).card=jumps y by simp [rightChanges,changeEdges_card]] at h
-    have hb' := card_union_le (leftChanges y∪rightChanges y) ({a,b} : Finset (Fin (m+1)))
-    have hp := card_insert_le a ({b} : Finset (Fin (m+1)))
-    rw [card_singleton] at hp
-    change S.card ≤ _ at hb'
-    omega
-  have hOuter : C+P≤G.card+(jumps y-1)*P+28*K := by
-    have hLoss := low_transition_isolated_loss hr (by omega) y hJ hJ' a b ha hb
+  have hS : S.card ≤ M := guarded_mark_card y a b
+  have hOuter : C+P≤G.card+D*P+M.choose 2*K := by
+    have hLoss := low_transition_isolated_loss hr (by omega) y hJ a b ha hb
     have ht := card_filter_add_card_filter_not (s:=Q) good
     change G.card + (Q.filter fun x => ¬good x).card = Q.card at ht
     have he : (Q.filter fun x => ¬good x) =
@@ -3339,7 +3349,7 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
       tauto
     rw [he,hQ] at ht
     dsimp only [W] at ht
-    change _ ≤ (jumps y-1)*P+28*K at hLoss
+    change _ ≤ D*P+M.choose 2*K at hLoss
     omega
   have hAdjacent (i : Fin (m+1)) :
       (A.filter fun x => x i≠0).card ≤ 2*K+(if 3≤r then m*(m+1-3).choose (r-3) else 0) := by
@@ -3360,10 +3370,20 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
       have hi' := unmarked_layer I S 1 (fun i _ => by simpa using hInner i)
       change A.card≤U.card+S.card*2 at ha'
       change I.card≤V.card+S.card*1 at hi'
-      have hOuter' : C+P≤G.card+(jumps y-1)*P+28 := by simpa [K] using hOuter
+      have hC := Nat.mul_le_mul_right 2 hS
+      have hOuter' : C+P≤G.card+D*P+M.choose 2 := by simpa [K] using hOuter
       have hA' : P≤A.card := by simpa using hA
-      have hb' : 52≤P := by simp [P,Nat.choose_one_right]; omega
-      exact LowTransition.three_layers_two (jumps y) C P G.card U.card V.card hJ' hOuter' (by omega) (by omega) hb'
+      have hBudget : LowTransition.gapTwo (jumps y)≤P := by
+        simp [P,Nat.choose_one_right]
+        omega
+      have hCost : M.choose 2+3*M ≤ (3-D)*P := by
+        calc
+          _ ≤ LowTransition.gapTwo (jumps y)*(3-D) :=
+            LowTransition.mark_coeff_two hJ hJ' hD
+          _ = (3-D)*LowTransition.gapTwo (jumps y) := Nat.mul_comm _ _
+          _ ≤ _ := Nat.mul_le_mul_left _ hBudget
+      exact LowTransition.paid_layers_two D C P M G.card U.card V.card (by omega)
+        hOuter' (by omega) (by omega) hCost
     · have ha' := unmarked_layer A S (2*r*K) (fun i _ => (hAdjacent i).trans (by
         simpa only [K,show m+1-1=m by omega] using
           adjacent_mark_choose_bound (N:=m+1) (r:=r) (by omega) hr))
@@ -3372,14 +3392,22 @@ theorem low_guarded_shell {m r : ℕ} (y : Word (m+1))
       change A.card≤U.card+S.card*(2*r*K) at ha'
       change I.card≤V.card+S.card*(2*K) at hi'
       have hC := Nat.mul_le_mul_right (2*r*K) hS
-      have hD := Nat.mul_le_mul_right (2*K) hS
-      rw [show 8*(2*r*K)=16*r*K by ring] at hC
-      rw [show 8*(2*K)=16*K by ring] at hD
+      have hI' := Nat.mul_le_mul_right (2*K) hS
+      rw [show M*(2*r*K)=2*r*M*K by ring] at hC
+      rw [show M*(2*K)=2*M*K by ring] at hI'
       have hShift := choose_shift_le_twice (B:=m+1-r-2) (q:=r) (r:=r) (k:=r-2)
         (by omega) le_rfl (by omega)
       rw [show m+1-r-2+r=m+1-2 by omega] at hShift
-      have hb' : 46*K≤P := LowTransition.choose_gap_budget hr3 hn hShift
-      exact LowTransition.three_layers r (jumps y) C P K G.card U.card V.card hJ' hOuter (by omega) (by omega) hb' hr3
+      have hBudget : LowTransition.gapRate (jumps y)*K≤P :=
+        LowTransition.choose_gap_with_rate hr3 hn hShift
+      have hCost : (M.choose 2+2*r*M+2*M)*K ≤ (r+1-D)*P := by
+        calc
+          _ ≤ (LowTransition.gapRate (jumps y)*(r+1-D))*K :=
+            Nat.mul_le_mul_right _ (LowTransition.mark_coeff hJ hJ' hD hr3)
+          _ = (r+1-D)*(LowTransition.gapRate (jumps y)*K) := by ring
+          _ ≤ _ := Nat.mul_le_mul_left _ hBudget
+      exact LowTransition.paid_layers r D C P K M G.card U.card V.card hr (by omega)
+        hOuter (by omega) (by omega) hCost
   have hGU : Disjoint G U := by
     apply disjoint_left.mpr
     intro x hg hu
@@ -3430,12 +3458,13 @@ end R5Endpoint.RunCounts.Deletion
 namespace R5Endpoint.RunCounts.Deletion
 open Finset OMA.S_mo_491521 _root_.H1Aux.R5Endpoint.RunCounts
 
-private def lowGuardedLength (n r : ℕ) : Prop :=
-  (r=2 ∧ 58 ≤ n) ∨ (3≤r ∧ r+4+92*r+2*r*r ≤ n)
+private def lowGuardedLength (n r J : ℕ) : Prop :=
+  (r=2 ∧ LowTransition.gapTwo J+6 ≤ n) ∨
+    (3≤r ∧ r+4+2*LowTransition.gapRate J*r+2*r*r ≤ n)
 
 private theorem low_guarded_long_interior {p q d : ℕ} (y : Sides p q)
     (hd : 4 ≤ d) (hJ : 2 ≤ jumps (glue y)) (hJ' : jumps (glue y) ≤ 3)
-    (hN : lowGuardedLength ((p+1)+(q+1)+2) (d-2))
+    (hN : lowGuardedLength ((p+1)+(q+1)+2) (d-2) (jumps (glue y)))
     (za : y.1 (Fin.last p)=0) (zb : y.2 0=0)
     (ha : (Fin.last p).castAdd (q+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y))
     (hb : (0 : Fin (q+1)).natAdd (p+1) ∉ leftChanges (m:=p+1+q) (glue y)∪rightChanges (m:=p+1+q) (glue y)) :
@@ -3446,7 +3475,9 @@ private theorem low_guarded_long_interior {p q d : ℕ} (y : Sides p q)
       outsideBall ((p+1)+1+(q+1)) (2*d-3) d (fun _=>0) +
       outsideBall ((p+1)+(q+1)) (2*(d-1)-3) (d-1) (fun _=>0) := by
   have hRoom : d≤(p+1)+(q+1) := by
-    rcases hN with ⟨h,h'⟩|⟨h,h'⟩ <;> omega
+    rcases hN with ⟨h,h'⟩|⟨h,h'⟩
+    · by_cases hj : jumps (glue y)=2 <;> simp [LowTransition.gapTwo,hj] at h' <;> omega
+    · omega
   let E : Sides p q ≃ Word ((p+1)+(q+1)) := appendChoice (p+1) (q+1)
   let a := (Fin.last p).castAdd (q+1)
   let b := (0 : Fin (q+1)).natAdd (p+1)
@@ -3531,11 +3562,12 @@ private theorem exact_from_cut {n d a b : ℕ} (y : Word n) (i j : Fin n)
 
 theorem r5_h1_exact_low_guarded {n d : ℕ} (y : Word n) (hd : 4 ≤ d)
     (hJ : 2 ≤ jumps y) (hJ' : jumps y ≤ 3)
-    (hN : lowGuardedLength n (d-2)) : ExactDiagonalStep d y := by
-  have hMin : 58 ≤ n := by
-    rcases hN with ⟨h,h'⟩|⟨h,h'⟩ <;> omega
+    (hN : lowGuardedLength n (d-2) (jumps y)) : ExactDiagonalStep d y := by
+  have hLong : 5*(jumps y+1)< n := by
+    rcases hN with ⟨h,h'⟩|⟨h,h'⟩
+    · by_cases hj : jumps y=2 <;> simp [LowTransition.gapTwo,hj] at h' <;> omega
+    · by_cases hj : jumps y=2 <;> simp [LowTransition.gapRate,hj] at h' <;> omega
   obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
-  have hLong : 5*(jumps y+1)< m+1 := by omega
   obtain ⟨a,hA,hs⟩ := six_equal_of_long y hLong
   let p := a+1
   let q := m-(a+4)
@@ -3603,7 +3635,7 @@ theorem r5_h1_exact_low_guarded {n d : ℕ} (y : Word n) (hd : 4 ≤ d)
   have q3 : glue sides cut₂.succ=0 := same _ (by change a ≤ a+3; omega) (by change a+3 ≤ a+3; omega)
   apply low_guarded_long_interior sides hd (further.symm ▸ hJ) (further.symm ▸ hJ') (by
     have he : (p+1)+(q+1)+2=m+1 := by omega
-    simpa only [he] using hN)
+    simpa only [he,further] using hN)
   · simpa only [←leftEq, glue, Fin.append_left] using zL
   · simpa only [←rightEq, glue, Fin.append_right] using zR
   · rw [leftEq]
