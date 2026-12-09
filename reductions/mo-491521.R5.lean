@@ -1,7 +1,7 @@
 import OMAStatements.S_mo_491521
 import Mathlib
 
-/- The high-transition right-end cases use Rainbows4Blood's transition
+/- The high-transition end cases use Rainbows4Blood's transition
 identities from R2 and the flat-pair deletion approach from Ho2ru's
 public mo-491521 agent brief. -/
 namespace R5Endpoint
@@ -8551,6 +8551,67 @@ private theorem endpoint_compare_r5_even {m k d : ℕ} (y : Fin (m+3) → Fin 2)
   simpa only [h1,h2,hshift,hf,x] using hcomp
 end
 
+section
+open Finset OMA.S_mo_491521 R5PathEdges RunCounts RunCounts.Deletion
+
+private theorem outside_reverse {n k d : ℕ} (y : Fin n → Fin 2) :
+    outsideBall n k d (fun i => y i.rev) = outsideBall n k d y := by
+  let E : (Fin n → Fin 2) ≃ (Fin n → Fin 2) :=
+    ⟨fun x i => x i.rev, fun x i => x i.rev,
+      fun x => by funext i; simp, fun x => by funext i; simp⟩
+  have hJ (x : Fin n → Fin 2) : jumps (E x) = jumps x := by
+    cases n with
+    | zero =>
+        congr 1
+        exact Subsingleton.elim _ _
+    | succ m =>
+        rw [adjacent_sum, adjacent_sum]
+        apply Fintype.sum_equiv Fin.revPerm
+        intro i
+        simp only [E,Equiv.coe_fn_mk,Fin.rev_succ,Fin.rev_castSucc,Fin.revPerm_apply]
+        exact if_congr ne_comm rfl rfl
+  have hD (x : Fin n → Fin 2) : hammingDist (E x) (E y) = hammingDist x y := by
+    unfold hammingDist
+    apply card_equiv Fin.revPerm
+    intro i
+    simp [E]
+  symm
+  unfold outsideBall
+  apply card_equiv E
+  intro x
+  simp only [mem_filter, mem_univ, true_and]
+  change (_ ∧ _) ↔ (hammingDist (E x) (E y) ≤ d ∧ k < jumps (E x))
+  rw [hD, hJ]
+
+private theorem reverse_append_prefix {a b : ℕ} (y : Fin (a+b) → Fin 2) :
+    (fun i : Fin a => y ((i.castAdd b).rev)) =
+      fun i : Fin a => (fun j : Fin a => y ⟨b+j.val,by have := j.isLt; omega⟩) i.rev := by
+  funext i
+  congr 1
+  apply Fin.ext
+  have hi := i.isLt
+  simp [Fin.val_rev]
+  omega
+
+private theorem transfer_left_delete {m k k' d : ℕ} (y : Fin (m+3) → Fin 2)
+    (h : outsideBall (m+2) k d (fun a => y ((a.castAdd 1).rev)) +
+          outsideBall (m+1) k' (d-1) (fun a => y ((a.castAdd 2).rev)) +
+          outsideBall (m+3) k d (fun _ => 1) ≤
+        outsideBall (m+3) k d (fun i => y i.rev) +
+          outsideBall (m+2) k d (fun _ => 1) +
+          outsideBall (m+1) k' (d-1) (fun _ => 1)) :
+    outsideBall (m+2) k d (fun a => y ⟨1+a.val,by have := a.isLt; omega⟩) +
+      outsideBall (m+1) k' (d-1) (fun a => y ⟨2+a.val,by have := a.isLt; omega⟩) +
+      outsideBall (m+3) k d (fun _ => 1) ≤
+    outsideBall (m+3) k d y + outsideBall (m+2) k d (fun _ => 1) +
+      outsideBall (m+1) k' (d-1) (fun _ => 1) := by
+  rw [reverse_append_prefix (a:=m+2) (b:=1),
+      reverse_append_prefix (a:=m+1) (b:=2)] at h
+  simpa only [outside_reverse (k:=k) (d:=d) y,
+    outside_reverse (k:=k) (d:=d) (fun a : Fin (m+2) => y ⟨1+a.val,by have := a.isLt; omega⟩),
+    outside_reverse (k:=k') (d:=d-1) (fun a : Fin (m+1) => y ⟨2+a.val,by have := a.isLt; omega⟩)] using h
+end
+
 end R5Endpoint
 
 /-!
@@ -8573,6 +8634,10 @@ def H1 : Prop :=
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
         (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩)))) →
+    (¬ (y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
+      (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
+       4*d-8 ≤ jumps v ∨
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev)))) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
@@ -8590,6 +8655,8 @@ def H2 : Prop :=
   ∀ (n k d : ℕ), 2 ≤ k → k+4 ≤ 2*d → ∀ (hn : 2*d+1 < n) (y : Fin n → Fin 2),
     (¬ (k+4=2*d ∧ y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       4*d-7 ≤ jumps (fun a : Fin (n-2) => y ⟨a.val,by have := a.isLt; omega⟩))) →
+    (¬ (k+4=2*d ∧ y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
+      4*d-7 ≤ jumps (fun a : Fin (n-2) => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev))) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
@@ -8662,17 +8729,34 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
           have e := R5Endpoint.endpoint_compare_r5 y hD hn' hl.1 hl.2
           rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
           exact ⟨_,_,e⟩
-        · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) hn' y hl hf
-          refine ⟨u,v,?_⟩
-          rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+        · by_cases hleft : y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
+      (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
+       4*d-8 ≤ jumps v ∨
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev))
+          · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
+            let z : Fin (m+3) → Fin 2 := fun i => y i.rev
+            have hD : 3 ≤ d := by omega
+            have e := R5Endpoint.endpoint_compare_r5 z hD hn' hleft.1 hleft.2
+            have e' := R5Endpoint.transfer_left_delete y e
+            rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+            exact ⟨_,_,e'⟩
+          · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) hn' y hl hleft hf
+            refine ⟨u,v,?_⟩
+            rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
       · have hn' : 2*d+1<n := by omega
         by_cases hl : k+4=2*d ∧ y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       4*d-7 ≤ jumps (fun a : Fin (n-2) => y ⟨a.val,by have := a.isLt; omega⟩)
         · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
           have e := R5Endpoint.endpoint_compare_r5_even y (by omega) hl.1 hn' hl.2.1 hl.2.2
           exact ⟨_,_,e⟩
-        · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := lower n k d (by omega) (by omega) hn' y hl hf
-          exact ⟨u,v,h⟩
+        · by_cases hleft : k+4=2*d ∧ y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
+      4*d-7 ≤ jumps (fun a : Fin (n-2) => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev)
+          · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
+            let z : Fin (m+3) → Fin 2 := fun i => y i.rev
+            have e := R5Endpoint.endpoint_compare_r5_even z (by omega) hleft.1 hn' hleft.2.1 hleft.2.2
+            exact ⟨_,_,R5Endpoint.transfer_left_delete y e⟩
+          · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := lower n k d (by omega) (by omega) hn' y hl hleft hf
+            exact ⟨u,v,h⟩
     obtain ⟨u,v,h⟩ := hstep
     have hU := (hiff _ _ _ u).mp (ih (n-1) (by omega) k d u (by omega) (by omega))
     have hV := (hiff _ _ _ v).mp (ih (n-2) (by omega) (k-2) (d-1) v (by omega) (by omega))
