@@ -1,8 +1,8 @@
 import OMAReductions.R_mo_491521_R5
 
-/- The alternating walk and upper-diagonal approach follow Ho2ru's public problem note. -/
+/- The alternating walk and upper-diagonal approach follow Ho2ru's public problem note. The edge identities are from Rainbows4Blood's R2. -/
 
-namespace OMA.R_mo_491521_R2
+namespace HammingR5Edges
 open Finset OMA.S_mo_491521
 
 theorem adjacent_sum {m : ℕ} (x : Fin (m+1) → Fin 2) :
@@ -60,12 +60,12 @@ theorem exchange {α : Type*} (A : Finset α) (P Q : α → Prop) [DecidablePred
   omega
 
 
-end OMA.R_mo_491521_R2
+end HammingR5Edges
 
 
 section
 -- R2Defect
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace HammingLocal
 
@@ -845,7 +845,7 @@ end
 
 section
 -- R2Block
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2 HammingLocal
+open Finset OMA.S_mo_491521 HammingR5Edges HammingLocal
 
 namespace HammingBlock
 
@@ -1516,7 +1516,7 @@ end
 
 section
 -- ProjectRuns
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -1671,7 +1671,7 @@ end
 
 section
 -- ParityRuns
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -1879,7 +1879,7 @@ end
 
 section
 -- PaddedComparison
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -2260,7 +2260,7 @@ end
 
 section
 -- LocalAlternating
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -2466,7 +2466,7 @@ end
 
 section
 -- WordSplit
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -2546,7 +2546,7 @@ end
 
 section
 -- BlockGlobal
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -2636,7 +2636,7 @@ end
 
 section
 -- GuardedReduction
-open OMA.S_mo_491521 OMA.R_mo_491521_R2 HammingLocal
+open OMA.S_mo_491521 HammingR5Edges HammingLocal
 
 namespace RunCounts
 
@@ -2782,7 +2782,7 @@ end
 
 section
 -- R2Witness
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -2964,7 +2964,7 @@ end
 
 section
 -- IsolatedEnds
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2 HammingBlock HammingLocal
+open Finset OMA.S_mo_491521 HammingR5Edges HammingBlock HammingLocal
 
 namespace RunCounts
 
@@ -3066,7 +3066,7 @@ end
 
 section
 -- ClassifyRuns
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2 HammingLocal
+open Finset OMA.S_mo_491521 HammingR5Edges HammingLocal
 
 namespace RunCounts
 
@@ -3349,7 +3349,7 @@ end
 
 section
 -- AlternatingWhole
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -3493,7 +3493,7 @@ end
 
 section
 -- NearDefectTwo
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -3559,7 +3559,7 @@ end
 
 section
 -- EvenCut
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -3837,7 +3837,7 @@ end
 
 section
 -- CircleOne
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -4205,7 +4205,7 @@ end
 
 section
 -- AlternatingDual
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -4316,7 +4316,7 @@ end
 
 section
 -- AlternatingCounts
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -4586,7 +4586,7 @@ end
 
 section
 -- AlternatingFibers
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -5556,7 +5556,7 @@ end
 
 section
 -- CutWords
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts.ThreeShell
 
@@ -5723,7 +5723,7 @@ end
 
 section
 -- CutShell
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts.ThreeShell
 
@@ -6567,7 +6567,7 @@ end
 
 section
 -- AlternatingComparison
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts
 
@@ -6829,7 +6829,7 @@ end
 
 section
 -- EndpointDeletion
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts.Deletion
 
@@ -7355,7 +7355,7 @@ end
 
 section
 -- FlatDeletion
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts.Deletion
 
@@ -7545,7 +7545,7 @@ end
 
 section
 -- UpperDiagonal
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2
+open Finset OMA.S_mo_491521 HammingR5Edges
 
 namespace RunCounts.Deletion
 
@@ -7691,7 +7691,7 @@ end RunCounts.Deletion
 end
 
 
-open Finset OMA.S_mo_491521 OMA.R_mo_491521_R2 RunCounts RunCounts.Deletion
+open Finset OMA.S_mo_491521 HammingR5Edges RunCounts RunCounts.Deletion
 
 theorem OMA.solution : OMA.R_mo_491521_R5.H3 := by
   intro n k d y hk hd hb
