@@ -11411,8 +11411,13 @@ end FlatPairSelection
 namespace ThirdDiagonal
 open Finset OMA.S_mo_491521 R5Endpoint R5Endpoint.RunCounts R5Endpoint.RunCounts.Deletion R5Endpoint.InteriorTransfer
 
+private def lowRange (n d J : ℕ) : Prop :=
+  2 ≤ J ∧ J ≤ 3 ∧
+    ((d-2=2 ∧ 58 ≤ n) ∨ (3≤d-2 ∧ (d-2)+4+92*(d-2)+2*(d-2)*(d-2) ≤ n))
+
 private def resolvedRanges (n d J : ℕ) : Prop :=
-  ((12 ≤ d ∧ (J=4*d-9 ∨ J=4*d-10)) ∨ longSparseCenter n d J) ∨ longGuardedCenter n d J
+  (((12 ≤ d ∧ (J=4*d-9 ∨ J=4*d-10)) ∨ longSparseCenter n d J) ∨ longGuardedCenter n d J) ∨
+    lowRange n d J
 
 private def rightPrefixTwo {n : ℕ} (y : Word n) : Word (n-2) :=
   fun a=>y ⟨a.val,by have := a.isLt; omega⟩
@@ -11811,9 +11816,14 @@ def H3 : Prop :=
       (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y≤1 ∧ 3≤jumps x)).card +
       (univ.filter (fun x : Fin (m+1) → Fin 2 => hammingDist x y=2 ∧ jumps x=3 ∧ x (Fin.last m)=1)).card)
 
+/-- The long centers with two or three transitions in the diagonal comparison. -/
+def H4 : Prop :=
+  ∀ (n d : ℕ) (y : Fin n → Fin 2), 4 ≤ d →
+    ThirdDiagonal.lowRange n d (jumps y) → ThirdDiagonal.DiagonalStep d y
+
 set_option maxHeartbeats 800000 in
-theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
-  intro diagonal lower boundary
+theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_491521.main := by
+  intro diagonal lower boundary lowCenters
   let B (n d : ℕ) (y : Fin n → Fin 2) :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d)).card
   let F (n k d : ℕ) (y : Fin n → Fin 2) :=
@@ -11933,12 +11943,13 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
               by_cases hLow : 2 ≤ jumps y
               · by_cases hlarge : ThirdDiagonal.resolvedRanges n d (jumps y)
                 · have hs : ThirdDiagonal.DiagonalStep d y := by
-                    rcases hlarge with ((⟨hd,hj⟩ | hLong) | hGuard)
+                    rcases hlarge with (((⟨hd,hj⟩ | hLong) | hGuard) | hGuardLow)
                     · have hnBound := hLength (by omega)
                       exact ThirdDiagonal.r5_h1_upper_bands hd hn' y (by omega) hf hj
                     · exact ThirdDiagonal.r5_h1_shell_cut h4 hn' y hf (Or.inr hLong)
                     · obtain ⟨hj,hN⟩ := hGuard
                       exact ThirdDiagonal.r5_h1_guarded_long y h4 hj (by omega) hN
+                    · exact lowCenters n d y h4 hGuardLow
                   obtain ⟨u,v,h⟩ := hs
                   refine ⟨u,v,?_⟩
                   rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
