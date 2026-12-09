@@ -9152,6 +9152,96 @@ end RunCounts.Deletion
 end
 
 section
+
+open Finset OMA.S_mo_491521 R5PathEdges RunCounts
+
+namespace RunCounts.Deletion
+
+private theorem binary_flip_ne (b : Fin 2) : b+1 ≠ b := by
+  fin_cases b <;> decide
+
+private theorem single_flip_distance {m : ℕ} (y : Word (m+1)) (a : Fin (m+1)) :
+    hammingDist (Function.update y a (y a+1)) y = 1 := by
+  have h : (univ.filter fun j => Function.update y a (y a+1) j ≠ y j) = {a} := by
+    ext i
+    by_cases hi : i=a
+    · subst i
+      simp [binary_flip_ne]
+    · simp [hi,Function.update_of_ne]
+  exact (congrArg Finset.card h).trans (card_singleton a)
+
+/-- Each flat edge supplies a different distance-one word whose jump
+count does not go down. The center supplies one additional word. -/
+theorem terminal_small_layer_card {m : ℕ} (y : Word (m+1)) :
+    m+1-jumps y ≤
+      (univ.filter (fun x : Word (m+1) => hammingDist x y ≤ 1 ∧ jumps y ≤ jumps x)).card := by
+  classical
+  let A : Finset (Fin m) := univ.filter (fun i => y i.castSucc=y i.succ)
+  let f (i : Fin m) := Function.update y i.castSucc (y i.castSucc+1)
+  let T := univ.filter (fun x : Word (m+1) => hammingDist x y ≤ 1 ∧ jumps y ≤ jumps x)
+  have hA : A.card+jumps y=m := by
+    have hh := card_filter_add_card_filter_not (s:=(univ : Finset (Fin m)))
+      (fun i => y i.castSucc=y i.succ)
+    have hjump : (univ.filter (fun i : Fin m => y i.castSucc ≠ y i.succ)).card=jumps y := by
+      rw [adjacent_sum,card_filter]
+    rw [← hjump]
+    simpa only [A,card_univ,Fintype.card_fin] using hh
+  have hT : insert y (A.image f) ⊆ T := by
+    intro x hx
+    rcases mem_insert.mp hx with rfl | he
+    · exact mem_filter.mpr ⟨mem_univ _,by simp⟩
+    · obtain ⟨i,hi,rfl⟩ := mem_image.mp he
+      have hdist := single_flip_distance y i.castSucc
+      have hflat := (mem_filter.mp hi).2
+      have hchange : f i i.castSucc ≠ y i.castSucc := by simp [f,binary_flip_ne]
+      have hpen := HammingLocal.touched_flat_edge_penalty (f i) y i hflat (Or.inl hchange)
+      change hammingDist (f i) y = 1 at hdist
+      exact mem_filter.mpr ⟨mem_univ _,by omega,by omega⟩
+  have hnot : y ∉ A.image f := by
+    intro hm
+    obtain ⟨i,_,he⟩ := mem_image.mp hm
+    have hh := single_flip_distance y i.castSucc
+    change hammingDist (f i) y=1 at hh
+    rw [he,hammingDist_self] at hh
+    contradiction
+  have hinj : Function.Injective f := by
+    intro i j he
+    by_contra hne
+    have hidx : i.castSucc ≠ j.castSucc := fun eq => hne (Fin.castSucc_inj.mp eq)
+    have hh := congrFun he i.castSucc
+    simp only [f,Function.update_self,Function.update_of_ne hidx] at hh
+    exact binary_flip_ne _ hh
+  have hc := card_le_card hT
+  rw [card_insert_of_notMem hnot,card_image_of_injective A hinj] at hc
+  change _ ≤ T.card
+  omega
+
+/-- At radius three, a shortened endpoint center with three jumps
+already pays the entire constant-center residual from its inner ball. -/
+theorem terminal_radius_three_comparison {m : ℕ} (y : Word (m+1))
+    (hm : 3 ≤ m+1) (hJ : jumps y=3) :
+    outsideBall (m+2) 3 3 (oneEndpoint y) +
+      outsideBall (m+1) 1 2 y +
+      outsideBall (m+3) 3 3 (fun _=>0) ≤
+    outsideBall (m+3) 3 3 (twoEndpoint y) +
+      outsideBall (m+2) 3 3 (fun _=>0) +
+      outsideBall (m+1) 1 2 (fun _=>0) := by
+  have hA := terminal_small_layer_card y
+  rw [hJ] at hA
+  have hR := terminal_residual_decompose y 3 1
+  simp only [Nat.reduceAdd] at hR
+  have hY := endpoint_deletion_exact (k:=3) (d:=3) y (by decide) (by decide)
+  have hC := constant_endpoint_binomial m 3 (by decide) hm
+  simp only [Nat.reduceSub,Nat.reduceMul,Nat.choose_one_right] at hC
+  change outsideBall (m+3) 3 3 (twoEndpoint y) =
+    outsideBall (m+2) 3 3 (oneEndpoint y) + outsideBall (m+1) 1 2 y + _ + _ at hY
+  omega
+
+end RunCounts.Deletion
+
+end
+
+section
 open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
 
 private theorem outside_complement {n k d : ℕ} (y : Fin n → Fin 2) :
@@ -9181,7 +9271,8 @@ private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
     (hjump : 4*d-8 ≤ jumps (fun i : Fin (m+1) => y ⟨i.val, by have := i.isLt; omega⟩) ∨
       (4 ≤ d ∧ 4*d-9 ≤ jumps (fun i : Fin (m+1) => y ⟨i.val, by have := i.isLt; omega⟩) ∧
         y ⟨m, by omega⟩ = y ⟨m+1, by omega⟩) ∨
-      (∃ c : Fin 2, ∀ a : Fin (m+1), y ⟨a.val,by have := a.isLt; omega⟩=c)) :
+      (∃ c : Fin 2, ∀ a : Fin (m+1), y ⟨a.val,by have := a.isLt; omega⟩=c) ∨
+      (d=3 ∧ jumps (fun a : Fin (m+1)=>y ⟨a.val,by have := a.isLt; omega⟩)=3)) :
     outsideBall (m+2) (2*d-3) d (fun i => y ⟨i.val, by have := i.isLt; omega⟩) +
       outsideBall (m+1) (2*(d-1)-3) (d-1) (fun i => y ⟨i.val, by have := i.isLt; omega⟩) +
       outsideBall (m+3) (2*d-3) d (fun _ => 1) ≤
@@ -9232,7 +9323,7 @@ private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
       outsideBall (m+3) (2*d-3) d (twoEndpoint x) +
       outsideBall (m+2) (2*d-3) d (fun _=>0) +
       outsideBall (m+1) (2*(d-1)-3) (d-1) (fun _=>0) := by
-    rcases hjump with h | ⟨hD,hJ,hFlat⟩ | ⟨c,hc⟩
+    rcases hjump with h | ⟨hD,hJ,hFlat⟩ | ⟨c,hc⟩ | ⟨hD,hJ⟩
     · exact endpoint_pair_high_comparison x hd (by omega)
         (Or.inr ⟨by by_cases hD : 4 ≤ d; exact Or.inl hD; exact Or.inr (by omega), by rw [hj]; exact h⟩)
     · have hx : x (Fin.last m) = 0 := by
@@ -9246,6 +9337,9 @@ private theorem endpoint_compare_r5 {m d : ℕ} (y : Fin (m+3) → Fin 2)
         rw [hc a]
       rw [he]
       exact (constant_shortened_terminal_comparison m d (c+b) hd).le
+    · subst d
+      have hJ' : jumps x=3 := by rw [hj]; exact hJ
+      exact terminal_radius_three_comparison x (by omega) hJ'
   simpa only [h1,h2,hshift,hf,x] using hcomp
 
 private theorem endpoint_compare_r5_high {m k d : ℕ} (y : Fin (m+3) → Fin 2)
@@ -9592,11 +9686,11 @@ def H1 : Prop :=
     (¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c)))) →
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3)))) →
     (¬ (y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c)))) →
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3)))) →
     (¬ (∃ p q : ℕ, ∃ h : n=(p+1)+2+(q+1),
       let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
       let v : Fin ((p+1)+(q+1)) → Fin 2 :=
@@ -9699,7 +9793,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
         by_cases hl : y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c))
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y ⟨n-3,by omega⟩ = y ⟨n-2,by omega⟩) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3))
         · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
           have hD : 3 ≤ d := by omega
           have e := R5Endpoint.endpoint_compare_r5 y hD hn' hl.1 hl.2
@@ -9708,7 +9802,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
         · by_cases hleft : y (⟨n-2,by omega⟩ : Fin n).rev = y (⟨n-1,by omega⟩ : Fin n).rev ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y (⟨a.val,by have := a.isLt; omega⟩ : Fin n).rev
        4*d-8 ≤ jumps v ∨
-        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c))
+        (4 ≤ d ∧ 4*d-9 ≤ jumps v ∧ y (⟨n-3,by omega⟩ : Fin n).rev = y (⟨n-2,by omega⟩ : Fin n).rev) ∨ (∃ c : Fin 2, ∀ a : Fin (n-2), v a=c) ∨ (d=3 ∧ jumps v=3))
           · obtain ⟨m,rfl⟩ : ∃ m, n=m+3 := ⟨n-3,by omega⟩
             let z : Fin (m+3) → Fin 2 := fun i => y i.rev
             have hD : 3 ≤ d := by omega
