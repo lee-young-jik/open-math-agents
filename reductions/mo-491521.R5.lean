@@ -10847,6 +10847,332 @@ constant-center residuals. H3 records the boundary cases needed by the
 length induction. The cutoff near twice the radius and the alternating
 case follow the argument of @Ho2ru in the public problem brief.
 -/
+section
+open Finset
+
+namespace RadiusThreeSelection
+
+private def hit {m : ℕ} (S : Finset (Fin m)) (a : ℕ) : Prop :=
+  ∃ i ∈ S, (i : ℕ) = a
+
+private theorem at_most_four {m : ℕ} {S : Finset (Fin m)}
+    {a b c e f : ℕ} (hab : a < b) (hbc : b < c) (hce : c < e) (hef : e < f)
+    (ha : hit S a) (hb : hit S b) (hc : hit S c) (he : hit S e) (hf : hit S f) :
+    5 ≤ S.card := by
+  classical
+  obtain ⟨ia,hsa,hva⟩ := ha
+  obtain ⟨ib,hsb,hvb⟩ := hb
+  obtain ⟨ic,hsc,hvc⟩ := hc
+  obtain ⟨ie,hse,hve⟩ := he
+  obtain ⟨if',hsf,hvf⟩ := hf
+  have hne (i j : Fin m) (h : i.val < j.val) : i ≠ j := by
+    intro e
+    rw [e] at h
+    exact (lt_irrefl _ h)
+  let T : Finset (Fin m) := {ia, ib, ic, ie, if'}
+  have hsub : T ⊆ S := by
+    intro i hi
+    simp only [T, mem_insert, mem_singleton] at hi
+    rcases hi with rfl|rfl|rfl|rfl|rfl <;> assumption
+  have hcard : T.card = 5 := by
+    have hab' : ia ≠ ib := hne _ _ (by omega)
+    have hac' : ia ≠ ic := hne _ _ (by omega)
+    have hae' : ia ≠ ie := hne _ _ (by omega)
+    have haf' : ia ≠ if' := hne _ _ (by omega)
+    have hbc' : ib ≠ ic := hne _ _ (by omega)
+    have hbe' : ib ≠ ie := hne _ _ (by omega)
+    have hbf' : ib ≠ if' := hne _ _ (by omega)
+    have hce' : ic ≠ ie := hne _ _ (by omega)
+    have hcf' : ic ≠ if' := hne _ _ (by omega)
+    have hef' : ie ≠ if' := hne _ _ (by omega)
+    simp [T,card_insert_of_notMem,hab',hac',hae',haf',hbc',hbe',hbf',hce',hcf',hef']
+  exact hcard ▸ card_le_card hsub
+
+private theorem at_most_three {m : ℕ} {S : Finset (Fin m)} {a b c e : ℕ}
+    (hab : a < b) (hbc : b < c) (hce : c < e)
+    (ha : hit S a) (hb : hit S b) (hc : hit S c) (he : hit S e) :
+    4 ≤ S.card := by
+  classical
+  obtain ⟨ia,hsa,hva⟩ := ha
+  obtain ⟨ib,hsb,hvb⟩ := hb
+  obtain ⟨ic,hsc,hvc⟩ := hc
+  obtain ⟨ie,hse,hve⟩ := he
+  have hne (i j : Fin m) (h : i.val < j.val) : i ≠ j := by
+    intro e
+    rw [e] at h
+    exact (lt_irrefl _ h)
+  let T : Finset (Fin m) := {ia, ib, ic, ie}
+  have hsub : T ⊆ S := by
+    intro i hi
+    simp only [T,mem_insert,mem_singleton] at hi
+    rcases hi with rfl|rfl|rfl|rfl <;> assumption
+  have hcard : T.card = 4 := by
+    have hab' : ia ≠ ib := hne _ _ (by omega)
+    have hac' : ia ≠ ic := hne _ _ (by omega)
+    have hae' : ia ≠ ie := hne _ _ (by omega)
+    have hbc' : ib ≠ ic := hne _ _ (by omega)
+    have hbe' : ib ≠ ie := hne _ _ (by omega)
+    have hce' : ic ≠ ie := hne _ _ (by omega)
+    simp [T,card_insert_of_notMem,hab',hac',hae',hbc',hbe',hce']
+  exact hcard ▸ card_le_card hsub
+
+private theorem two_window {m : ℕ} (S : Finset (Fin m)) (hm : 8 ≤ m)
+    (hL : hit S 0) (hR : hit S (m-1)) (hJ : S.card ≤ 4) :
+    ∃ a, 1 ≤ a ∧ a+2 < m ∧ ¬ hit S a ∧ ¬ hit S (a+1) := by
+  by_contra! h
+  have hw (a : ℕ) (ha : 1 ≤ a) (hb : a+2 < m) :
+      ∃ i, a ≤ i ∧ i ≤ a+1 ∧ hit S i := by
+    by_cases ha' : hit S a
+    · exact ⟨a,by omega,by omega,ha'⟩
+    · exact ⟨a+1,by omega,by omega,h a ha hb ha'⟩
+  obtain ⟨a,ha,ha',hA⟩ := hw 1 (by omega) (by omega)
+  obtain ⟨b,hb,hb',hB⟩ := hw 3 (by omega) (by omega)
+  obtain ⟨c,hc,hc',hC⟩ := hw 5 (by omega) (by omega)
+  have H := at_most_four (by omega) (by omega) (by omega) (by omega) hL hA hB hC hR
+  omega
+
+private theorem three_window {m : ℕ} (S : Finset (Fin m)) (hm : 8 ≤ m)
+    (hL : hit S 0) (hR : hit S (m-1)) (hJ : S.card ≤ 3) :
+    ∃ a, 1 ≤ a ∧ a+3 < m ∧ ¬ hit S a ∧ ¬ hit S (a+1) ∧ ¬ hit S (a+2) := by
+  by_contra! h
+  have hw (a : ℕ) (ha : 1 ≤ a) (hb : a+3 < m) :
+      ∃ i, a ≤ i ∧ i ≤ a+2 ∧ hit S i := by
+    by_cases ha' : hit S a
+    · exact ⟨a,by omega,by omega,ha'⟩
+    · by_cases hb' : hit S (a+1)
+      · exact ⟨a+1,by omega,by omega,hb'⟩
+      · exact ⟨a+2,by omega,by omega,h a ha hb ha' hb'⟩
+  obtain ⟨a,ha,ha',hA⟩ := hw 1 (by omega) (by omega)
+  obtain ⟨b,hb,hb',hB⟩ := hw 4 (by omega) (by omega)
+  have H := at_most_three (by omega) (by omega) (by omega) hL hA hB hR
+  omega
+
+end RadiusThreeSelection
+
+namespace RadiusThreeSelection
+
+open OMA.S_mo_491521
+
+private def trim {p q : ℕ} (y : Fin ((p+1)+2+(q+1)) → Fin 2) :
+    Fin ((p+1)+(q+1)) → Fin 2 :=
+  fun i => y ⟨i.val+(if i.val < p+1 then 0 else 2),by
+    have := i.isLt
+    split <;> omega⟩
+
+private theorem trim_count {p q : ℕ} (y : Fin ((p+1)+2+(q+1)) → Fin 2)
+    (hf : y ⟨p+1,by omega⟩ = y ⟨p+2,by omega⟩) :
+    jumps y = jumps (trim y) +
+      (if y ⟨p,by omega⟩ ≠ y ⟨p+1,by omega⟩ ∧ y ⟨p,by omega⟩ = y ⟨p+3,by omega⟩ then 2 else 0) := by
+  let l (i : Fin (p+1)) := y ((i.castAdd 2).castAdd (q+1))
+  let b (i : Fin 2) := y ((i.natAdd (p+1)).castAdd (q+1))
+  let r (i : Fin (q+1)) := y (i.natAdd (p+1+2))
+  have hy : Fin.append (Fin.append l b) r = y := by
+    change Fin.append (Fin.append (fun i : Fin (p+1) => y ((i.castAdd 2).castAdd (q+1)))
+      (fun i : Fin 2 => y ((i.natAdd (p+1)).castAdd (q+1)))) (fun i : Fin (q+1) => y (i.natAdd (p+1+2))) = y
+    rw [Fin.append_castAdd_natAdd (f := fun i : Fin (p+1+2) => y (i.castAdd (q+1))),
+      Fin.append_castAdd_natAdd (f := y)]
+  have hv : Fin.append l r = trim y := by
+    funext i
+    induction i using Fin.addCases with
+    | left i => simp [trim,l,i.isLt] <;> rfl
+    | right i =>
+        have hn : ¬ p+1+i.val < p+1 := by omega
+        rw [Fin.append_right]
+        simp only [trim,Fin.val_natAdd,hn,if_false,r]
+        apply congrArg y
+        apply Fin.ext
+        simp
+        omega
+  have hl : l (Fin.last p) = y ⟨p,by omega⟩ := rfl
+  have hb₀ : b 0 = y ⟨p+1,by omega⟩ := rfl
+  have hb₁ : b (Fin.last 1) = y ⟨p+2,by omega⟩ := rfl
+  have hr : r 0 = y ⟨p+3,by omega⟩ := rfl
+  have hlast : Fin.append l b (Fin.last (p+1+1)) = b (Fin.last 1) := by
+    have e : Fin.last (p+1+1) = (Fin.last 1).natAdd (p+1) := Fin.ext rfl
+    rw [e,Fin.append_right]
+  have hzero : jumps b = 0 := by
+    rw [R5Endpoint.R5PathEdges.adjacent_sum]
+    simp only [Fin.sum_univ_one]
+    have e : (0 : Fin 1).castSucc = (0 : Fin 2) := rfl
+    have f : (0 : Fin 1).succ = Fin.last 1 := rfl
+    rw [e,f,hb₀,hb₁,hf]
+    simp
+  rw [← hv]
+  conv_lhs => rw [←hy]
+  rw [R5Endpoint.RunCounts.jumps_append (p:=p+1+1),R5Endpoint.RunCounts.jumps_append l b,
+      R5Endpoint.RunCounts.jumps_append l r,hlast,hzero,hb₀,hb₁,hl,hr,←hf]
+  generalize y ⟨p,by omega⟩ = A
+  generalize y ⟨p+1,by omega⟩ = B
+  generalize y ⟨p+3,by omega⟩ = C
+  fin_cases A <;> fin_cases B <;> fin_cases C <;> simp <;> omega
+
+end RadiusThreeSelection
+
+namespace RadiusThreeSelection
+
+open OMA.S_mo_491521
+
+private theorem find_site {m : ℕ} (S : Finset (Fin m)) (hm : 8 ≤ m)
+    (hL : hit S 0) (hR : hit S (m-1))
+    (hf : ∃ i : Fin m, i ∉ S) :
+    ∃ a, 1 ≤ a ∧ a+2 ≤ m ∧ ¬ hit S a ∧
+      (5 ≤ S.card ∨
+        (4 ≤ S.card ∧ ¬ hit S (a-1)) ∨
+        (2 ≤ a ∧ a+2 < m ∧ ¬ hit S (a-1) ∧ ¬ hit S (a+1))) := by
+  by_cases h5 : 5 ≤ S.card
+  · obtain ⟨i,hi⟩ := hf
+    have hni : ¬ hit S i.val := by
+      rintro ⟨j,hj,e⟩
+      exact hi ((Fin.ext e : j=i) ▸ hj)
+    have h0 : i.val ≠ 0 := fun e => hni (e ▸ hL)
+    have h1 : i.val ≠ m-1 := fun e => hni (e ▸ hR)
+    exact ⟨i.val,by omega,by have := i.isLt; omega,hni,Or.inl h5⟩
+  by_cases h4 : 4 ≤ S.card
+  · obtain ⟨a,ha,hm',hA,hB⟩ := two_window S hm hL hR (by omega)
+    exact ⟨a+1,by omega,by omega,hB,Or.inr (Or.inl ⟨h4,by simpa using hA⟩)⟩
+  · obtain ⟨a,ha,hm',hA,hB,hC⟩ := three_window S hm hL hR (by omega)
+    exact ⟨a+1,by omega,by omega,hB,Or.inr (Or.inr
+      ⟨by omega,by omega,by simpa using hA,hC⟩)⟩
+
+private theorem end_only_of_two {m : ℕ} (v : Fin (m+1) → Fin 2) (hm : 2 ≤ m)
+    (hL : v ⟨0,by omega⟩ ≠ v ⟨1,by omega⟩)
+    (hR : v ⟨m-1,by omega⟩ ≠ v ⟨m,by omega⟩) :
+    2 ≤ jumps v ∧ (jumps v=2 → ∀ i : Fin m,
+      v i.castSucc≠v i.succ → i.val=0 ∨ i.val+1=m) := by
+  let L : Fin m := ⟨0,by omega⟩
+  let R : Fin m := ⟨m-1,by omega⟩
+  let A : Finset (Fin m) := {L,R}
+  let S : Finset (Fin m) := univ.filter (fun i : Fin m => v i.castSucc≠v i.succ)
+  have hj : jumps v = S.card := by
+    rw [R5Endpoint.R5PathEdges.adjacent_sum]
+    simp only [S,card_filter]
+  have hLR : L ≠ R := by
+    intro e
+    have E := congrArg Fin.val e
+    simp only [L,R] at E
+    omega
+  have hcard : A.card=2 := by simp [A,card_insert_of_notMem,hLR]
+  have hsub : A ⊆ S := by
+    intro i hi
+    simp only [A,mem_insert,mem_singleton] at hi
+    simp only [S,mem_filter,mem_univ,true_and]
+    rcases hi with rfl|rfl
+    · exact hL
+    · have e : R.succ = (⟨m,by omega⟩ : Fin (m+1)) := Fin.ext (by simp [R]; omega)
+      rw [e]
+      exact hR
+  refine ⟨by simpa [hj,hcard] using card_le_card hsub,?_⟩
+  intro h2 i hi
+  have e : A = S := eq_of_subset_of_card_le hsub (by omega)
+  have H : i ∈ A := e ▸ mem_filter.mpr ⟨mem_univ _,hi⟩
+  simp only [A,mem_insert,mem_singleton] at H
+  rcases H with rfl|rfl
+  · exact Or.inl rfl
+  · exact Or.inr (by simp [R]; omega)
+
+end RadiusThreeSelection
+
+namespace RadiusThreeSelection
+
+open OMA.S_mo_491521
+
+private theorem choose {m : ℕ} (y : Fin (m+1) → Fin 2) (hm : 8 ≤ m)
+    (hL : y ⟨0,by omega⟩ ≠ y ⟨1,by omega⟩)
+    (hR : y ⟨m-1,by omega⟩ ≠ y ⟨m,by omega⟩)
+    (hf : ∃ i j : Fin (m+1), j.val=i.val+1 ∧ y i=y j) :
+    ∃ p q : ℕ, ∃ h : m+1=(p+1)+2+(q+1),
+      let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast h.symm i)
+      let v := trim z
+      z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ ∧
+      (4 ≤ jumps v ∨ (z ⟨p,by omega⟩=z ⟨p+3,by omega⟩ ∧
+        (jumps v=3 ∨ (jumps v=2 ∧ ∀ i : Fin (p+1+q),
+          v i.castSucc≠v i.succ → i.val=0 ∨ i.val+1=p+1+q)))) := by
+  let S : Finset (Fin m) := univ.filter (fun i : Fin m => y i.castSucc≠y i.succ)
+  have hS : jumps y = S.card := by
+    rw [R5Endpoint.R5PathEdges.adjacent_sum]
+    simp only [S,card_filter]
+  have hE (i : ℕ) (hi : i < m) :
+      hit S i ↔ y ⟨i,by omega⟩ ≠ y ⟨i+1,by omega⟩ := by
+    unfold hit
+    simp only [S,mem_filter,mem_univ,true_and]
+    constructor
+    · rintro ⟨j,hj,e⟩
+      obtain rfl : j = (⟨i,hi⟩ : Fin m) := Fin.ext e
+      exact hj
+    · exact fun hj => ⟨⟨i,hi⟩,hj,rfl⟩
+  have hl := (hE 0 (by omega)).2 hL
+  have hr := (hE (m-1) (by omega)).2 (by convert hR using 2 <;> apply Fin.ext <;> simp <;> omega)
+  have hz : ∃ i : Fin m, i∉S := by
+    obtain ⟨i,j,hv,he⟩ := hf
+    have hi : i.val < m := by have := j.isLt; omega
+    refine ⟨⟨i.val,hi⟩,?_⟩
+    simpa [S,not_not,show (⟨i.val+1,by omega⟩ : Fin (m+1))=j from Fin.ext hv.symm] using he
+  obtain ⟨a,ha,ha',haF,hsite⟩ := find_site S hm hl hr hz
+  let p := a-1
+  let q := m-(a+2)
+  have ep : p+1=a := by dsimp [p]; omega
+  have eq : a+q+2=m := by dsimp [q]; omega
+  have e : m+1=(p+1)+2+(q+1) := by omega
+  let z : Fin ((p+1)+2+(q+1)) → Fin 2 := fun i => y (Fin.cast e.symm i)
+  let v := trim z
+  have hZ : jumps z = jumps y := by
+    have same {r t : ℕ} (h : r=t) (w : Fin r → Fin 2) :
+        jumps (fun i : Fin t => w (Fin.cast h.symm i)) = jumps w := by subst t; rfl
+    exact same e y
+  have hflat (i : ℕ) (hi : i < m) (h : ¬ hit S i) :
+      y ⟨i,by omega⟩ = y ⟨i+1,by omega⟩ := by
+    simpa using mt (hE i hi).2 h
+  have hpair : z ⟨p+1,by omega⟩ = z ⟨p+2,by omega⟩ := by
+    simpa only [z,Fin.cast_mk,show p+2=a+1 by omega,ep] using hflat a (by omega) haF
+  have hleft (h : ¬ hit S (a-1)) :
+      z ⟨p,by omega⟩ = z ⟨p+1,by omega⟩ := by
+    simpa only [z,Fin.cast_mk,p,show a-1+1=a by omega,ep] using hflat (a-1) (by omega) h
+  have hright (h : ¬ hit S (a+1)) :
+      z ⟨p+2,by omega⟩ = z ⟨p+3,by omega⟩ := by
+    simpa only [z,Fin.cast_mk,show p+2=a+1 by omega,show p+3=a+1+1 by omega] using hflat (a+1) (by omega) h
+  have hc := trim_count z hpair
+  rw [hZ,hS] at hc
+  change S.card = jumps v + _ at hc
+  refine ⟨p,q,e,hpair,?_⟩
+  change 4 ≤ jumps v ∨ (z ⟨p,by omega⟩=z ⟨p+3,by omega⟩ ∧
+    (jumps v=3 ∨ (jumps v=2 ∧ ∀ i : Fin (p+1+q),
+      v i.castSucc≠v i.succ → i.val=0 ∨ i.val+1=p+1+q)))
+  rcases hsite with h | ⟨h,hguard⟩ | ⟨ha2,ha2',hgl,hgr⟩
+  · split at hc
+    · rename_i hloss
+      by_cases hj : 4 ≤ jumps v
+      · exact Or.inl hj
+      · exact Or.inr ⟨hloss.2,Or.inl (by omega)⟩
+    · exact Or.inl (by omega)
+  · rw [hleft hguard] at hc
+    simp only [ne_eq,not_true_eq_false,false_and,if_false,Nat.add_zero] at hc
+    exact Or.inl (by omega)
+  · have hgl' := hleft hgl
+    have hgr' := hright hgr
+    have hsame := hgl'.trans (hpair.trans hgr')
+    rw [hgl'] at hc
+    simp only [ne_eq,not_true_eq_false,false_and,if_false,Nat.add_zero] at hc
+    have hLv : v ⟨0,by omega⟩ ≠ v ⟨1,by omega⟩ := by
+      have h1 : 1 < p+1 := by omega
+      simp only [v,trim,show 0<p+1 by omega,h1,if_true,Nat.add_zero,z,Fin.cast_mk] at *
+      exact hL
+    have hRv : v ⟨p+1+q-1,by omega⟩ ≠ v ⟨p+1+q,by omega⟩ := by
+      have h1 : ¬ p+1+q-1 < p+1 := by omega
+      have h2 : ¬ p+1+q < p+1 := by omega
+      simpa only [v,trim,h1,h2,if_false,z,Fin.cast_mk,show p+1+q-1+2=m-1 by omega,
+        show p+1+q+2=m by omega] using hR
+    have hEnds := end_only_of_two (m:=p+1+q) v (by omega) hLv hRv
+    by_cases h4 : 4 ≤ jumps v
+    · exact Or.inl h4
+    by_cases h3 : jumps v=3
+    · exact Or.inr ⟨hsame,Or.inl h3⟩
+    have h2 : jumps v=2 := by have := hEnds.1; omega
+    exact Or.inr ⟨hsame,Or.inr ⟨h2,hEnds.2 h2⟩⟩
+
+end RadiusThreeSelection
+
+end
+
 namespace OMA.R_mo_491521_R5
 
 open Finset OMA.S_mo_491521
@@ -10854,7 +11180,7 @@ open Finset OMA.S_mo_491521
 def H1 : Prop :=
   let F (n k d : ℕ) (y : Fin n → Fin 2) :=
     (univ.filter (fun x : Fin n → Fin 2 => hammingDist x y ≤ d ∧ k < jumps x)).card
-  ∀ (n d : ℕ), 3 ≤ d → ∀ (hn : 2*d+2 < n) (y : Fin n → Fin 2),
+  ∀ (n d : ℕ), 4 ≤ d → ∀ (hn : 2*d+2 < n) (y : Fin n → Fin 2),
     (¬ (y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a => y ⟨a.val,by have := a.isLt; omega⟩
        4*d-8 ≤ jumps v ∨
@@ -10998,7 +11324,35 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
               have e := R5Endpoint.InteriorTransfer.interior_release_diagonal y hD hn' hpair hJ
               rw [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
               exact R5Endpoint.use_deleted_lengths y (by omega) (by omega) _ _ e
-            · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d (by omega) hn' y hl hleft hin hf
+            · have h4 : 4 ≤ d := by
+                by_contra! hlow
+                have h3 : d=3 := by omega
+                subst d
+                obtain ⟨m,rfl⟩ : ∃ m, n=m+1 := ⟨n-1,by omega⟩
+                have hR : y ⟨m-1,by omega⟩ ≠ y ⟨m,by omega⟩ := by
+                  intro he
+                  apply hl
+                  refine ⟨?_,Or.inr (Or.inr (Or.inr rfl))⟩
+                  convert he using 2 <;> apply Fin.ext <;> simp <;> omega
+                have hL : y ⟨0,by omega⟩ ≠ y ⟨1,by omega⟩ := by
+                  intro he
+                  apply hleft
+                  refine ⟨?_,Or.inr (Or.inr (Or.inr rfl))⟩
+                  have h₀ : (⟨m+1-2,by omega⟩ : Fin (m+1)).rev = ⟨1,by omega⟩ := by
+                    apply Fin.ext
+                    simp
+                    omega
+                  have h₁ : (⟨m+1-1,by omega⟩ : Fin (m+1)).rev = ⟨0,by omega⟩ := by
+                    apply Fin.ext
+                    simp
+                  rw [h₀,h₁]
+                  exact he.symm
+                obtain ⟨p,q,e,hpair,hJ⟩ := RadiusThreeSelection.choose y (by omega) hL hR hf
+                refine hin ⟨p,q,e,hpair,?_⟩
+                rcases hJ with h | ⟨hG,hJ⟩
+                · exact Or.inl h
+                · exact Or.inr (Or.inr ⟨rfl,hG,hJ⟩)
+              obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hl hleft hin hf
               refine ⟨u,v,?_⟩
               rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
       · have hn' : 2*d+1<n := by omega
