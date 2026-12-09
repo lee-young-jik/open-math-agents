@@ -3649,8 +3649,736 @@ end H1Aux
 
 open OMA.S_mo_491521
 
+
+namespace ShortCutJ2
+
+abbrev Word (n : ℕ) := Fin n → Fin 2
+
+def runTriples (n : ℕ) : List (ℕ × ℕ × ℕ) :=
+  (List.range (n-2)).flatMap fun i =>
+    (List.range (n-i-2)).map fun j =>
+      (i+1,j+1,n-(i+1)-(j+1))
+
+theorem runTriples_complete (a b c n : ℕ)
+    (ha : 0<a) (hb : 0<b) (hc : 0<c) (h : a+b+c=n) :
+    (a,b,c) ∈ runTriples n := by
+  unfold runTriples
+  apply List.mem_flatMap.mpr
+  refine ⟨a-1,List.mem_range.mpr (by omega),?_⟩
+  apply List.mem_map.mpr
+  refine ⟨b-1,List.mem_range.mpr (by omega),?_⟩
+  rw [show a-1+1=a by omega,show b-1+1=b by omega,show n-a-b=c by omega]
+
+def center (n : ℕ) (r : ℕ × ℕ × ℕ) : Word n :=
+  fun i => if r.1 ≤ i.val ∧ i.val < r.1 + r.2.1 then 1 else 0
+
+def trimLongest (r : ℕ × ℕ × ℕ) (t : ℕ) : ℕ × ℕ × ℕ :=
+  let (a,b,c) := r
+  if b≤a ∧ c≤a then (a-t,b,c)
+  else if c≤b then (a,b-t,c)
+  else (a,b,c-t)
+
+def startLongest (r : ℕ × ℕ × ℕ) : ℕ :=
+  let (a,b,c) := r
+  if b≤a ∧ c≤a then 0
+  else if c≤b then a
+  else a+b
+
+def lengthLongest (r : ℕ × ℕ × ℕ) : ℕ := max r.1 (max r.2.1 r.2.2)
+
+theorem center_trim (a b c n t : ℕ) (hn : a+b+c=n)
+    (ht : t≤lengthLongest (a,b,c)) (i : Fin (n-t)) :
+    center (n-t) (trimLongest (a,b,c) t) i =
+      center n (a,b,c)
+        ⟨i.val+(if i.val < startLongest (a,b,c) then 0 else t),by
+          have hi := i.isLt
+          unfold lengthLongest at ht
+          simp only [Prod.fst,Prod.snd] at ht
+          have htn : t≤n := by omega
+          split <;> omega⟩ := by
+  unfold lengthLongest at ht
+  simp only [Prod.fst,Prod.snd] at ht
+  by_cases ha : b≤a ∧ c≤a
+  · simp only [center,trimLongest,startLongest,if_pos ha,Prod.fst,Prod.snd,
+      Nat.not_lt_zero,if_false]
+    apply if_congr _ rfl rfl
+    omega
+  · by_cases hb : c≤b
+    · simp only [center,trimLongest,startLongest,if_neg ha,if_pos hb,Prod.fst,Prod.snd]
+      apply if_congr _ rfl rfl
+      by_cases he : i.val < a <;> simp only [he,if_pos,if_false, Nat.add_zero] <;> omega
+    · have hcb : b ≤ c := by omega
+      have hca : a ≤ c := by omega
+      have htc : t ≤ c := by simpa only [max_eq_right hcb,max_eq_right hca] using ht
+      simp only [center,trimLongest,startLongest,if_neg ha,if_neg hb,Prod.fst,Prod.snd]
+      apply if_congr _ rfl rfl
+      change (a ≤ i.val ∧ i.val < a+b) ↔
+        (a ≤ i.val+(if i.val < a+b then 0 else t) ∧ i.val+(if i.val < a+b then 0 else t) < a+b)
+      by_cases he : i.val < a+b
+      · rw [if_pos he,Nat.add_zero]
+      · rw [if_neg he]
+        exact iff_of_false (fun h => he h.2)
+          (fun h => he ((Nat.le_add_right i.val t).trans_lt h.2))
+
+
+end ShortCutJ2
+
+open ShortCutJ2
+
+namespace ShortCutJ2
+
+theorem longest_start_flat (a b c n : ℕ) (hn : a+b+c=n) (ha : 0<a) (hb : 0<b)
+    (hc : 0<c) (hn' : 11≤n) :
+    ∃ i j : Fin n, i.val = startLongest (a,b,c) ∧ j.val=i.val+1 ∧
+      center n (a,b,c) i = center n (a,b,c) j := by
+  by_cases h₁ : b≤a ∧ c≤a
+  · have ha₂ : 2≤a := by omega
+    refine ⟨⟨0,by omega⟩,⟨1,by omega⟩,?_,rfl,?_⟩
+    · simp [startLongest,h₁]
+    · simp [center,show ¬a≤1 by omega,show ¬a≤0 by omega]
+  · by_cases h₂ : c≤b
+    · have hb₂ : 2≤b := by omega
+      refine ⟨⟨a,by omega⟩,⟨a+1,by omega⟩,?_,rfl,?_⟩
+      · simp [startLongest,h₁,h₂]
+      · simp [center,show a<a+b by omega,show a+1<a+b by omega,show a≤a+1 by omega]
+    · have hc₂ : 2≤c := by omega
+      refine ⟨⟨a+b,by omega⟩,⟨a+b+1,by omega⟩,?_,rfl,?_⟩
+      · simp [startLongest,h₁,h₂]
+      · simp [center,show ¬a+b+1<a+b by omega]
+
+
+end ShortCutJ2
+
+open Finset OMA.S_mo_491521
+
+namespace ShortCutJ2
+
+-- The adjacent-edge identity is from the project's R5 reduction.
+private theorem adjacent_sum {m : ℕ} (x : Fin (m+1) → Fin 2) :
+    jumps x=∑ i : Fin m, if x i.castSucc≠x i.succ then 1 else 0 := by
+  have eq (i : Fin m) : (∃ j : Fin (m+1), j.val=i.castSucc.val+1 ∧ x i.castSucc≠x j) ↔ x i.castSucc≠x i.succ := by
+    constructor
+    · rintro ⟨j,h,ne⟩; exact (Fin.ext h : j=i.succ) ▸ ne
+    · intro h; exact ⟨_,rfl,h⟩
+  have last : ¬ ∃ j : Fin (m+1), j.val=(Fin.last m).val+1 ∧ x (Fin.last m)≠x j := by
+    rintro ⟨j,h,_⟩; have := j.isLt; simp at h; omega
+  unfold jumps
+  rw [card_filter,Fin.sum_univ_castSucc]
+  simp only [last,if_false,add_zero]
+  exact sum_congr rfl (fun i _ => if_congr (eq i) rfl rfl)
+
+private def changeEdges {m : ℕ} (y : Word (m+1)) : Finset (Fin m) :=
+  univ.filter (fun i => y i.castSucc ≠ y i.succ)
+
+private theorem changeEdges_card {m : ℕ} (y : Word (m+1)) :
+    (changeEdges y).card = jumps y := by
+  rw [changeEdges,card_filter,adjacent_sum]
+
+private theorem word_eq_of_edges {m : ℕ} (y z : Word (m+1)) (h₀ : y 0=z 0)
+    (hs : ∀ i : Fin m, y i.castSucc≠y i.succ ↔ z i.castSucc≠z i.succ) : y=z := by
+  have other (b c : Fin 2) (h : b≠c) : c=b+1 := by
+    fin_cases b <;> fin_cases c <;> simp_all
+  have all (j : ℕ) (hj : j < m+1) : y ⟨j,hj⟩=z ⟨j,hj⟩ := by
+    induction j with
+    | zero => exact h₀
+    | succ j ih =>
+        let i : Fin m := ⟨j,by omega⟩
+        have hp : y i.castSucc=z i.castSucc := ih (by omega)
+        change y i.succ=z i.succ
+        by_cases hy : y i.castSucc=y i.succ
+        · have hz : z i.castSucc=z i.succ := by
+            by_contra h
+            exact ((hs i).2 h) hy
+          exact hy.symm.trans (hp.trans hz)
+        · rw [other _ _ hy,other _ _ ((hs i).1 hy),hp]
+  funext i
+  exact all i.val i.isLt
+
+theorem two_jumps_center {m : ℕ} (y : Word (m+1)) (hy : jumps y=2) :
+    ∃ a b c : ℕ, 0<a ∧ 0<b ∧ 0<c ∧ a+b+c=m+1 ∧
+      (∀ i, y i = center (m+1) (a,b,c) i + y 0) := by
+  have hcard : (changeEdges y).card=2 := (changeEdges_card y).trans hy
+  obtain ⟨s,t,hst,he⟩ := card_eq_two.mp hcard
+  have ordered : ∃ s t : Fin m, s<t ∧ changeEdges y={s,t} := by
+    rcases lt_or_gt_of_ne hst with h|h
+    · exact ⟨s,t,h,he⟩
+    · exact ⟨t,s,h,he.trans (pair_comm _ _)⟩
+  obtain ⟨s,t,hst,he⟩ := ordered
+  have hlt : s.val<t.val := hst
+  have hs := s.isLt
+  have ht := t.isLt
+  let a := s.val+1
+  let b := t.val-s.val
+  let c := m-t.val
+  refine ⟨a,b,c,by dsimp [a]; omega,by dsimp [b]; omega,
+    by dsimp [c]; omega,by dsimp [a,b,c]; omega,?_⟩
+  have heq : y = (fun i => center (m+1) (a,b,c) i + y 0) := by
+    apply word_eq_of_edges
+    · simp [center,a]
+    · intro i
+      have hi : (y i.castSucc ≠ y i.succ) ↔ i=s ∨ i=t := by
+        have mem : i ∈ changeEdges y ↔ y i.castSucc ≠ y i.succ := by simp [changeEdges]
+        rw [←mem,he]
+        simp
+      rw [hi]
+      have hsft (u v : Fin 2) : u+y 0≠v+y 0 ↔ u≠v := by simp
+      simp only [hsft, center, Fin.val_castSucc, Fin.val_succ, Prod.fst, Prod.snd, Fin.ext_iff]
+      have hat : a+b=t.val+1 := by dsimp [a,b]; omega
+      rw [hat]
+      dsimp [a]
+      split_ifs <;>
+        simp [show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide] <;> omega
+  exact fun i => congrFun heq i
+
+
+end ShortCutJ2
+
+namespace PackedHamming
+
+structure Counts where
+  free : Nat
+  zero : Nat
+  one : Nat
+
+/-- Coefficients of the distance/transition generating polynomial are stored in
+base `B`. Increasing a distance shifts by `L` base digits. -/
+def encode (B L : Nat) : List Bool → Counts
+  | [] => ⟨1,1,1⟩
+  | bit :: ys =>
+    let tail := encode B L ys
+    let A := B ^ L
+    let zero := if bit then A*tail.zero else tail.zero
+    let one := if bit then tail.one else A*tail.one
+    ⟨zero+one,zero+B*one,B*zero+one⟩
+
+def digit (B E z : Nat) : Nat := (z / B ^ E) % B
+
+def count (y : List Bool) (d k : Nat) : Nat :=
+  let B := 2 ^ (y.length+1)
+  let L := y.length+1
+  let z := (encode B L y).free
+  (List.range (d+1)).foldl (fun acc u =>
+    (List.range (y.length-k)).foldl
+      (fun acc off => acc + digit B (L*u+(k+1+off)) z) acc) 0
+
+def triple (a b c : Nat) : List Bool :=
+  List.append (List.replicate a false) (List.append (List.replicate b true) (List.replicate c false))
+
+def eraseLongest (a b c t : Nat) : List Bool :=
+  if b ≤ a ∧ c ≤ a then triple (a-t) b c
+  else if c ≤ b then triple a (b-t) c
+  else triple a b (c-t)
+
+def test (a b c : Nat) : Bool :=
+  decide (count (eraseLongest a b c 1) 4 5 +
+    count (eraseLongest a b c 2) 3 3 +
+    (a+b+c-6)*(a+b+c-7)/2 ≤ count (triple a b c) 4 5)
+
+def allTriples (n : Nat) : Bool :=
+  (List.range (n-2)).all fun x =>
+    (List.range (n-x-2)).all fun y => test (x+1) (y+1) (n-x-2-y)
+
+end PackedHamming
+
+open Finset
+
+namespace PackedHamming
+
+/-- If the total multiplicity is below the base, there is no carry between
+the coefficient positions of a sum of powers. -/
+theorem digit_sum_powers {α : Type*} (s : Finset α) (f : α → Nat)
+    (B e : Nat) (hcount : s.card < B) :
+    digit B e (∑ x ∈ s, B ^ f x) = (s.filter (fun x => f x=e)).card := by
+  let lo := s.filter (fun x => f x<e)
+  let mid := s.filter (fun x => f x=e)
+  let hi := s.filter (fun x => e<f x)
+  have hpart : (∑ x ∈ s, B ^ f x) =
+      (∑ x ∈ lo, B ^ f x) + (∑ x ∈ mid, B ^ f x) + (∑ x ∈ hi, B ^ f x) := by
+    have h₁ := sum_filter_add_sum_filter_not s (fun x => f x < e) (fun x => B^f x)
+    have h₂ := sum_filter_add_sum_filter_not (s.filter (fun x => ¬f x<e))
+      (fun x => f x=e) (fun x => B^f x)
+    have hmid : (s.filter (fun x => ¬f x<e)).filter (fun x => f x=e) = mid := by
+      ext x
+      simp only [mid,mem_filter]
+      exact ⟨fun h => ⟨h.1.1,h.2⟩,fun h => ⟨⟨h.1,by rw [h.2]; exact Nat.lt_irrefl e⟩,h.2⟩⟩
+    have hhi : (s.filter (fun x => ¬f x<e)).filter (fun x => f x≠e) = hi := by
+      ext x
+      simp only [hi,mem_filter]
+      exact ⟨fun h => ⟨h.1.1,by have := h.1.2; have := h.2; omega⟩,
+        fun h => ⟨⟨h.1,by have := h.2; omega⟩,by have := h.2; omega⟩⟩
+    rw [hmid,hhi] at h₂
+    rw [Nat.add_assoc, h₂, h₁]
+  have hB : 0<B := by omega
+  have hLo : (∑ x ∈ lo, B ^ f x) < B ^ e := by
+    cases e with
+    | zero => simp [lo]
+    | succ e =>
+      have hmono : (∑ x ∈ lo, B ^ f x) ≤ ∑ _x ∈ lo, B ^ e := by
+        apply sum_le_sum
+        intro x hx
+        exact Nat.pow_le_pow_right hB (by have := (mem_filter.mp hx).2; omega)
+      have hcard : lo.card < B := (card_filter_le _ _).trans_lt hcount
+      calc
+        _ ≤ lo.card * B^e := by simpa using hmono
+        _ < B * B^e := Nat.mul_lt_mul_of_pos_right hcard (Nat.pow_pos hB)
+        _ = B^(e+1) := by rw [pow_succ, Nat.mul_comm]
+  have hMid : (∑ x ∈ mid, B ^ f x) = mid.card * B ^ e := by
+    calc
+      _ = ∑ _x ∈ mid, B ^ e := by
+        apply sum_congr rfl
+        intro x hx
+        rw [(mem_filter.mp hx).2]
+      _ = _ := by simp
+  have hHi : B ^ (e+1) ∣ (∑ x ∈ hi, B ^ f x) := by
+    apply dvd_sum
+    intro x hx
+    exact Nat.pow_dvd_pow _ (by have := (mem_filter.mp hx).2; omega)
+  obtain ⟨q,hq⟩ := hHi
+  have hm : mid.card < B := (card_filter_le _ _).trans_lt hcount
+  rw [hpart,hMid,hq,pow_succ]
+  have hfactor : (∑ x ∈ lo, B ^ f x) + mid.card * B ^ e + B ^ e * B * q =
+      (∑ x ∈ lo, B ^ f x) + B^e*(mid.card+B*q) := by
+    rw [Nat.mul_add,Nat.mul_comm mid.card,Nat.mul_assoc (B^e),Nat.add_assoc]
+  rw [hfactor,digit,Nat.add_mul_div_left _ _ (Nat.pow_pos hB),Nat.div_eq_of_lt hLo,
+    Nat.zero_add,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hm]
+
+
+end PackedHamming
+
+open Finset OMA.S_mo_491521
+
+namespace PackedHamming
+
+abbrev Word (n : Nat) := Fin n → Fin 2
+
+def asList {n : Nat} (y : Word n) : List Bool := List.ofFn fun i => decide (y i=1)
+
+@[simp] theorem asList_length {n : Nat} (y : Word n) : (asList y).length=n := by
+  simp [asList]
+
+def penalty (a b : Fin 2) : Nat := if a=b then 0 else 1
+
+def seam (p : Option (Fin 2)) (b : Fin 2) : Nat :=
+  match p with
+  | none => 0
+  | some a => penalty a b
+
+def firstEdge (p : Option (Fin 2)) : {n : Nat} → Word n → Nat
+  | 0, _ => 0
+  | _+1, x => seam p (x 0)
+
+-- This is the adjacent-edge cardinality identity from the R5 reduction.
+private theorem adjacent_sum {m : Nat} (x : Word (m+1)) :
+    jumps x=∑ i : Fin m, if x i.castSucc≠x i.succ then 1 else 0 := by
+  have equ (i : Fin m) : (∃ j : Fin (m+1), j.val=i.castSucc.val+1 ∧ x i.castSucc≠x j) ↔ x i.castSucc≠x i.succ := by
+    constructor
+    · rintro ⟨j,h,ne⟩; exact (Fin.ext h : j=i.succ) ▸ ne
+    · intro h; exact ⟨_,rfl,h⟩
+  have last : ¬ ∃ j : Fin (m+1), j.val=(Fin.last m).val+1 ∧ x (Fin.last m)≠x j := by
+    rintro ⟨j,h,_⟩; have := j.isLt; simp at h; omega
+  unfold jumps
+  rw [card_filter,Fin.sum_univ_castSucc]
+  simp only [last,if_false,add_zero]
+  exact sum_congr rfl (fun i _ => if_congr (equ i) rfl rfl)
+
+private theorem jump_cons {n : Nat} (b : Fin 2) (x : Word n) :
+    jumps (Fin.cons b x) = firstEdge (some b) x + jumps x := by
+  cases n with
+  | zero => simp [firstEdge, OMA.S_mo_491521.jumps]
+  | succ n =>
+      rw [adjacent_sum, adjacent_sum, Fin.sum_univ_succ]
+      have h0 : (0 : Fin (n+1)).castSucc = (0 : Fin (n+2)) := rfl
+      simp only [h0, Fin.cons_zero, Fin.cons_succ, firstEdge, seam, penalty]
+      congr 1
+      · by_cases h : b=x 0 <;> simp [h]
+
+private theorem dist_cons {n : Nat} (a b : Fin 2) (x y : Word n) :
+    hammingDist (Fin.cons (α:=fun _ : Fin (n+1) => Fin 2) a x) (Fin.cons b y) =
+      penalty a b + hammingDist x y := by
+  unfold hammingDist
+  rw [card_filter,card_filter,Fin.sum_univ_succ]
+  simp only [Fin.cons_zero,Fin.cons_succ,penalty]
+  by_cases h : a=b <;> simp [h]
+
+def polynomial (B L : Nat) {n : Nat} (y : Word n) (p : Option (Fin 2)) : Nat :=
+  ∑ x : Word n, B ^ (L*hammingDist x y + firstEdge p x + jumps x)
+
+theorem polynomial_cons {n : Nat} (B L : Nat) (y : Word n) (b : Fin 2) (p : Option (Fin 2)) :
+    polynomial B L (Fin.cons b y) p =
+      ∑ a : Fin 2, B ^ (L*penalty a b + seam p a)*polynomial B L y (some a) := by
+  let E := Fin.consEquiv (fun _ : Fin (n+1) => Fin 2)
+  let f (x : Word (n+1)) : Nat := B^(L*hammingDist x (Fin.cons b y) + firstEdge p x + jumps x)
+  change (∑ x, f x)=_
+  rw [← E.sum_comp f,Fintype.sum_prod_type]
+  apply sum_congr rfl
+  intro a _
+  unfold polynomial
+  rw [mul_sum]
+  apply sum_congr rfl
+  intro x _
+  change B^(L*hammingDist (Fin.cons (α:=fun _ : Fin (n+1) => Fin 2) a x) (Fin.cons b y) +
+      seam p a + jumps (Fin.cons a x)) = _
+  rw [dist_cons,jump_cons,← pow_add,Nat.mul_add]
+  congr 1
+  omega
+
+def select (T : Counts) (p : Option (Fin 2)) : Nat :=
+  match p with
+  | none => T.free
+  | some a => if a=0 then T.zero else T.one
+
+theorem encode_polynomial {n : Nat} (B L : Nat) (y : Word n) (p : Option (Fin 2)) :
+    select (encode B L (asList y)) p = polynomial B L y p := by
+  induction n generalizing p with
+  | zero =>
+    cases p <;> simp [select,encode,asList,polynomial,firstEdge,OMA.S_mo_491521.jumps,hammingDist]
+  | succ n ih =>
+    let h := y 0
+    let tail := Fin.tail y
+    have hc : Fin.cons h tail=y := Fin.cons_self_tail y
+    conv_rhs => rw [←hc]
+    have hList : asList y = decide (h=1) :: asList tail := by
+      simp [asList,List.ofFn_succ,h,tail,Fin.tail]
+    rw [hList,encode,polynomial_cons,Fin.sum_univ_two]
+    have z : (encode B L (asList tail)).zero = polynomial B L tail (some 0) := by
+      simpa [select] using ih tail (some 0)
+    have o : (encode B L (asList tail)).one = polynomial B L tail (some 1) := by
+      simpa [select] using ih tail (some 1)
+    rw [←z,←o]
+    generalize hh : h = b
+    fin_cases b
+    all_goals
+      cases p with
+      | none => simp [select,penalty,seam] <;> ring
+      | some a => fin_cases a <;> simp [select,penalty,seam,pow_add] <;> ring
+
+
+end PackedHamming
+
+open Finset OMA.S_mo_491521
+
+namespace PackedHamming
+
+private theorem fold_add_map {α : Type*} (l : List α) (f : α → Nat) (init : Nat) :
+    l.foldl (fun a b => a+f b) init = init+(l.map f).sum := by
+  induction l generalizing init with
+  | nil => simp
+  | cons x xs ih => simp [ih,Nat.add_assoc]
+
+private theorem range_map_sum (n : Nat) (f : Nat → Nat) :
+    ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [List.range_succ,List.map_append,List.sum_append,ih,Finset.sum_range_succ]; simp
+
+private theorem code_injective {L u v t s : Nat} (hL : 0<L) (ht : t<L) (hs : s<L) :
+    L*u+t = L*v+s ↔ u=v ∧ t=s := by
+  constructor
+  · intro h
+    have h1 := congrArg (fun a => a/L) h
+    have h2 := congrArg (fun a => a%L) h
+    simp only [Nat.mul_add_div hL,Nat.div_eq_of_lt ht,Nat.div_eq_of_lt hs,Nat.add_zero] at h1
+    have w (a b : Nat) (hb : b<L) : (L*a+b)%L=b := by
+      rw [Nat.add_comm,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hb]
+    simp only [w _ _ ht,w _ _ hs] at h2
+    exact ⟨h1,h2⟩
+  · rintro ⟨rfl,rfl⟩
+    rfl
+
+theorem count_asList {n : Nat} (y : Word n) (d k : Nat) :
+    count (asList y) d k = #{x : Word n | hammingDist x y≤d ∧ k<jumps x} := by
+  have hcard : (univ : Finset (Word n)).card < 2^(n+1) := by
+    simp only [card_univ,Fintype.card_fun,Fintype.card_fin,pow_succ]
+    have hp : 0<2^n := Nat.pow_pos (by decide)
+    omega
+  have hj (x : Word n) : jumps x≤n := by
+    unfold jumps
+    exact (card_filter_le _ _).trans (by simp)
+  have hzero (x : Word n) : firstEdge none x=0 := by cases n <;> rfl
+  unfold count
+  simp only [asList_length,fold_add_map,range_map_sum,Nat.zero_add]
+  have hf : (encode (2^(n+1)) (n+1) (asList y)).free =
+      polynomial (2^(n+1)) (n+1) y none := encode_polynomial _ _ y none
+  rw [hf]
+  simp only [polynomial,hzero,Nat.add_zero,digit_sum_powers _ _ _ _ hcard,card_filter]
+  simp_rw [sum_comm (s:=range (n-k)) (t:=(univ : Finset (Word n)))]
+  rw [sum_comm (s:=range (d+1)) (t:=(univ : Finset (Word n)))]
+  apply sum_congr rfl
+  intro x _
+  have hr : (∑ v ∈ range (d+1),
+      ∑ o ∈ range (n-k), if (n+1)*hammingDist x y+jumps x=(n+1)*v+(k+1+o) then 1 else 0) =
+      if hammingDist x y≤d ∧ k<jumps x then 1 else 0 := by
+    have hJ := hj x
+    have hterm (v : Nat) : (∑ o ∈ range (n-k),
+        if (n+1)*hammingDist x y+jumps x=(n+1)*v+(k+1+o) then 1 else 0) =
+        if hammingDist x y=v ∧ k<jumps x then 1 else 0 := by
+      have eq : ∀ o ∈ range (n-k),
+          ((n+1)*hammingDist x y+jumps x=(n+1)*v+(k+1+o)) ↔
+          hammingDist x y=v ∧ jumps x=k+1+o := by
+        intro o ho
+        rw [mem_range] at ho
+        exact code_injective (by omega) (by omega) (by omega)
+      calc
+        _ = ∑ o ∈ range (n-k), if hammingDist x y=v ∧ jumps x=k+1+o then 1 else 0 := by
+          apply sum_congr rfl
+          exact fun o ho => if_congr (eq o ho) rfl rfl
+        _ = _ := by
+          by_cases hv : hammingDist x y=v
+          · by_cases hk : k<jumps x
+            · have he (o : Nat) : jumps x=k+1+o ↔ o=jumps x-(k+1) := by omega
+              have hm : jumps x-(k+1) ∈ range (n-k) := mem_range.mpr (by omega)
+              simp [hv,hk,he,hm]
+            · simp [hv,hk,show ∀ o : Nat, jumps x≠k+1+o by intro o; omega]
+          · simp [hv]
+    simp_rw [hterm]
+    by_cases hk : k<jumps x
+    · simp [hk,eq_comm (a:=hammingDist x y),Nat.lt_succ_iff]
+    · simp [hk]
+  exact hr
+
+
+end PackedHamming
+
+namespace PackedHamming
+
+open ShortCutJ2
+
+theorem triple_eq_list (a b c n : Nat) (h : a+b+c=n) :
+    (List.ofFn fun i : Fin n => decide (center n (a,b,c) i=1)) = triple a b c := by
+  apply List.ext_getElem?
+  intro i
+  simp only [List.getElem?_ofFn, triple, List.append_eq, List.getElem?_append,
+    List.length_replicate, List.getElem?_replicate, ite_self]
+  by_cases bounded : i < n
+  · rw [dif_pos bounded]
+    by_cases left : i < a
+    · have hCenter : ¬(a ≤ i ∧ i < a+b) := by omega
+      simp [center, left, hCenter]
+    · by_cases middle : i < a+b
+      · have hCenter : a ≤ i ∧ i < a+b := ⟨by omega, middle⟩
+        have hIndex : i-a < b := by omega
+        simp [center, left, hCenter, hIndex]
+      · have hCenter : ¬(a ≤ i ∧ i < a+b) := by omega
+        have notMiddle : ¬ i-a < b := by omega
+        have hIndex : i-a-b < c := by omega
+        simp [center, left, hCenter, notMiddle, hIndex]
+  · rw [dif_neg bounded]
+    have notLeft : ¬ i < a := by omega
+    have notMiddle : ¬ i-a < b := by omega
+    have notRight : ¬ i-a-b < c := by omega
+    simp [notLeft, notMiddle, notRight]
+
+theorem eraseLongest_eq_list (a b c n t : Nat) (h : a+b+c=n)
+    (ht : t ≤ lengthLongest (a,b,c)) :
+    (List.ofFn fun i : Fin (n-t) => decide (center (n-t) (trimLongest (a,b,c) t) i=1)) =
+      eraseLongest a b c t := by
+  simp only [lengthLongest, Prod.fst, Prod.snd] at ht
+  by_cases h₁ : b ≤ a ∧ c ≤ a
+  · have hta : t ≤ a := by omega
+    simp only [trimLongest, eraseLongest, if_pos h₁]
+    exact triple_eq_list (a-t) b c (n-t) (by omega)
+  · by_cases h₂ : c ≤ b
+    · have htb : t ≤ b := by omega
+      simp only [trimLongest, eraseLongest, if_neg h₁, if_pos h₂]
+      exact triple_eq_list a (b-t) c (n-t) (by omega)
+    · have htc : t ≤ c := by omega
+      simp only [trimLongest, eraseLongest, if_neg h₁, if_neg h₂]
+      exact triple_eq_list a b (c-t) (n-t) (by omega)
+
+theorem test_of_allTriples (a b c n : Nat) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c)
+    (hn : a+b+c=n) (ht : allTriples n=true) :
+    test a b c=true := by
+  have h := List.all_eq_true.mp ht (a-1) (List.mem_range.mpr (by omega))
+  have h' := List.all_eq_true.mp h (b-1) (List.mem_range.mpr (by omega))
+  simpa only [show a-1+1=a by omega,show b-1+1=b by omega,
+    show n-(a-1)-2-(b-1)=c by omega] using h'
+
+
+end PackedHamming
+
+namespace PackedHamming
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples11 : allTriples 11 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples12 : allTriples 12 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples13 : allTriples 13 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples14 : allTriples 14 = true := by decide +kernel
+
+end PackedHamming
+
+namespace PackedHamming
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples15 : allTriples 15 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples16 : allTriples 16 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples17 : allTriples 17 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem allTriples18 : allTriples 18 = true := by decide +kernel
+
+end PackedHamming
+
+open Finset OMA.S_mo_491521
+
+namespace PackedHamming
+
+open ShortCutJ2 (center trimLongest startLongest lengthLongest center_trim
+  longest_start_flat two_jumps_center)
+
+def outside {n : Nat} (y : Word n) (d k : Nat) : Nat :=
+  #{x : Word n | hammingDist x y ≤ d ∧ k < jumps x}
+
+private theorem outside_shift {n : Nat} (y : Word n) (d k : Nat) (b : Fin 2) :
+    outside (fun i => y i+b) d k = outside y d k := by
+  let E : Word n ≃ Word n :=
+    ⟨fun x i=>x i+b,fun x i=>x i-b,fun x=>by funext i; simp,fun x=>by funext i; simp⟩
+  have hj (x : Word n) : jumps (E x)=jumps x := by
+    have ne (a c : Fin 2) : a+b≠c+b ↔ a≠c := by simp
+    unfold jumps
+    simp only [E,Equiv.coe_fn_mk,ne]
+  have hd (x : Word n) : hammingDist (E x) (E y)=hammingDist x y :=
+    hammingDist_comp (x:=x) (y:=y) (fun _ a=>a+b) (fun _ _ _ h=>add_right_cancel h)
+  unfold outside
+  symm
+  apply card_equiv E
+  intro x
+  simp only [mem_filter,mem_univ,true_and]
+  change (_ ∧ _) ↔ (hammingDist (E x) (E y)≤d ∧ k < jumps (E x))
+  rw [hd,hj]
+
+theorem short_two_jump_exact_cut {n : Nat} (y : Word n) (hn' : 11 ≤ n)
+    (hj : jumps y=2) (cert : allTriples n=true) :
+    ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j ∧
+      ∃ u : Word (n-1), ∃ v : Word (n-2),
+        (∀ a : Fin (n-1), ∃ b : Fin n, b.val=a.val+(if a.val < i.val then 0 else 1) ∧ u a=y b) ∧
+        (∀ a : Fin (n-2), ∃ b : Fin n, b.val=a.val+(if a.val < i.val then 0 else 2) ∧ v a=y b) ∧
+        outside u 4 5 + outside v 3 3 + (n-6).choose 2 ≤ outside y 4 5 := by
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
+  obtain ⟨a,b,c,ha,hb,hc,hn,hy⟩ := two_jumps_center y hj
+  let r := (a,b,c)
+  have hlong : 2 ≤ lengthLongest r := by
+    simp only [r,lengthLongest,Prod.fst,Prod.snd]
+    omega
+  have hOne : 1 ≤ lengthLongest (a,b,c) := Nat.le_trans (by decide : 1 ≤ 2) hlong
+  have test_ok := test_of_allTriples a b c (m+1) ha hb hc hn cert
+  unfold test at test_ok
+  have good := of_decide_eq_true test_ok
+  have hr : asList (center (m+1) r)=triple a b c := triple_eq_list a b c _ hn
+  have ht₁ : asList (center (m+1-1) (trimLongest r 1))=eraseLongest a b c 1 :=
+    eraseLongest_eq_list a b c _ 1 hn hOne
+  have ht₂ : asList (center (m+1-2) (trimLongest r 2))=eraseLongest a b c 2 :=
+    eraseLongest_eq_list a b c _ 2 hn hlong
+  rw [←ht₁,←ht₂,←hr,hn] at good
+  rw [←show (m+1-6)-1=m+1-7 by omega,←Nat.choose_two_right] at good
+  simp only [count_asList] at good
+  obtain ⟨i,j,hi,hj,hflat⟩ := longest_start_flat a b c _ hn ha hb hc hn'
+  refine ⟨i,j,hj,by rw [hy i,hy j,hflat],?_,?_,?_,?_,?_⟩
+  · exact fun p=>center (m+1-1) (trimLongest r 1) p + y 0
+  · exact fun p=>center (m+1-2) (trimLongest r 2) p + y 0
+  · intro p
+    let q : Fin (m+1) := ⟨p.val+(if p.val < startLongest r then 0 else 1),
+      by have := p.isLt; split <;> omega⟩
+    refine ⟨q,by simp [q,hi,r],?_⟩
+    rw [hy q]
+    exact congrArg (fun v=>v+y 0) (center_trim a b c _ 1 hn hOne p)
+  · intro p
+    let q : Fin (m+1) := ⟨p.val+(if p.val < startLongest r then 0 else 2),
+      by have := p.isLt; split <;> omega⟩
+    refine ⟨q,by simp [q,hi,r],?_⟩
+    rw [hy q]
+    exact congrArg (fun v=>v+y 0) (center_trim a b c _ 2 hn hlong p)
+  · have hword : y=(fun p=>center (m+1) r p+y 0) := funext hy
+    conv_rhs => rw [hword]
+    rw [outside_shift, outside_shift, outside_shift]
+    simpa only [outside] using good
+
+
+end PackedHamming
+
+open OMA.S_mo_491521
+
+namespace PackedHamming
+
+theorem allTriples_short (n : Nat) (hn : 11≤n) (hl : n≤18) : allTriples n=true := by
+  interval_cases n
+  · exact allTriples11
+  · exact allTriples12
+  · exact allTriples13
+  · exact allTriples14
+  · exact allTriples15
+  · exact allTriples16
+  · exact allTriples17
+  · exact allTriples18
+
+theorem short_two_jump_cut {n : Nat} (y : Word n) (hn : 11≤n) (hl : n≤18) (hj : jumps y=2) :
+    ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j ∧
+      ∃ u : Word (n-1), ∃ v : Word (n-2),
+        (∀ a : Fin (n-1), ∃ b : Fin n, b.val=a.val+(if a.val < i.val then 0 else 1) ∧ u a=y b) ∧
+        (∀ a : Fin (n-2), ∃ b : Fin n, b.val=a.val+(if a.val < i.val then 0 else 2) ∧ v a=y b) ∧
+        outside u 4 5 + outside v 3 3 + (n-6).choose 2 ≤ outside y 4 5 :=
+  short_two_jump_exact_cut y hn hj (allTriples_short n hn hl)
+
+
+end PackedHamming
+
+open PackedHamming (outside)
+
+private theorem const_outside_one {n d k : ℕ} :
+    outside (fun _ : Fin n => (1 : Fin 2)) d k =
+      outside (fun _ : Fin n => (0 : Fin 2)) d k := by
+  simpa using PackedHamming.outside_shift (fun _ : Fin n => (0 : Fin 2)) d k 1
+
 theorem OMA.solution : OMA.R_mo_491521_R5.H4 := by
   intro n d y hd h
-  obtain ⟨i,j,hij,hij',u,v,hu,hv,he⟩ :=
-    H1Aux.ThirdDiagonal.r5_h1_exact_low_guarded y hd h.1 h.2.1 h.2.2
-  exact ⟨u,v,he⟩
+  by_cases hs : d=4 ∧ jumps y=2 ∧ n≤18
+  · obtain ⟨rfl,hj,hm⟩ := hs
+    have hn : 11≤n := by
+      rcases h.2.2 with ⟨_,b⟩ | ⟨b,_⟩
+      · simpa [hj] using b
+      · omega
+    obtain ⟨m,rfl⟩ : ∃ m,n=m+3 := ⟨n-3,by omega⟩
+    obtain ⟨_,_,_,_,u,v,_,_,hCut⟩ := PackedHamming.short_two_jump_cut y hn hm hj
+    refine ⟨u,v,?_⟩
+    have hC := H1Aux.R5Endpoint.RunCounts.Deletion.constant_endpoint_binomial m 4
+      (by decide) (by omega)
+    change outside (fun _ : Fin (m+3) => 0) 4 5 =
+      outside (fun _ : Fin (m+2) => 0) 4 5 +
+      outside (fun _ : Fin (m+1) => 0) 3 3 + (m+1-4).choose 2 at hC
+    change outside u 4 5 + outside v 3 3 + outside (fun _ : Fin (m+3) => 1) 4 5 ≤
+      outside y 4 5 + outside (fun _ : Fin (m+2) => 1) 4 5 +
+        outside (fun _ : Fin (m+1) => 1) 3 3
+    rw [const_outside_one,const_outside_one,const_outside_one,hC]
+    rw [show m+3-6=m+1-4 by omega] at hCut
+    omega
+  · have old : H1Aux.R5Endpoint.RunCounts.Deletion.lowGuardedLength n (d-2) (jumps y) := by
+      rcases h.2.2 with ⟨hr,hL⟩ | ⟨hr,hL⟩
+      · left
+        refine ⟨hr,?_⟩
+        by_cases hJ : jumps y=2
+        · simp [H1Aux.LowTransition.gapTwo,hJ]
+          have hD : d=4 := by omega
+          by_contra hn
+          exact hs ⟨hD,hJ,by omega⟩
+        · simpa [H1Aux.LowTransition.gapTwo,hJ] using hL
+      · exact Or.inr ⟨hr,hL⟩
+    obtain ⟨_,_,_,_,u,v,_,_,he⟩ :=
+      H1Aux.ThirdDiagonal.r5_h1_exact_low_guarded y hd h.1 h.2.1 old
+    exact ⟨u,v,he⟩
