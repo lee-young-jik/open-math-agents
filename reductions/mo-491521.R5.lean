@@ -10394,6 +10394,87 @@ end RunCounts.Deletion
 end
 
 section
+open Finset OMA.S_mo_491521 R5PathEdges
+
+namespace RunCounts.Deletion
+
+private def shiftedReverse (n : ℕ) (a : Fin 2) : Word n ≃ Word n :=
+  (reverseWord n).trans
+    ⟨fun x i => x i+a, fun x i => x i-a, by intro x; funext i; simp,
+      by intro x; funext i; simp⟩
+
+private theorem shiftedReverse_jumps {n : ℕ} (a : Fin 2) (x : Word (n+1)) :
+    jumps (shiftedReverse (n+1) a x)=jumps x := by
+  rw [←reversal_jumps x]
+  unfold jumps
+  have hs (b c : Fin 2) : b+a≠c+a ↔ b≠c :=
+    ⟨fun h e => h (congrArg (·+a) e),fun h e => h (add_right_cancel e)⟩
+  simp only [shiftedReverse,Equiv.trans_apply,Equiv.coe_fn_mk,hs]
+
+private theorem shiftedReverse_distance {n : ℕ} (a : Fin 2) (x : Word (n+1)) :
+    hammingDist (shiftedReverse (n+1) a x) (fun _=>a)=hammingDist x (fun _=>0) := by
+  have he := hammingDist_comp (x:=reverseWord (n+1) x)
+    (y:=reverseWord (n+1) (fun _ : Fin (n+1) => (0 : Fin 2))) (fun _ t=>t+a)
+    (fun _ _ _ h=>add_right_cancel h)
+  have hRev := reversal_distance_const x (0 : Fin 2)
+  change hammingDist (shiftedReverse (n+1) a x) (fun _=>0+a) =
+    hammingDist (reverseWord (n+1) x) (fun _=>0) at he
+  simpa only [zero_add] using he.trans hRev
+
+private theorem block_reflection_cutoff {p q k : ℕ} (hk : k%2=1) (a b : Fin 2) (hab : a≠b)
+    (x : Word (p+1)) (z : Word (q+1)) :
+    k < jumps (Fin.append x z) ↔
+      k < jumps (Fin.append (shiftedReverse (p+1) a x) (shiftedReverse (q+1) b z)) := by
+  rw [jumps_append,jumps_append,shiftedReverse_jumps,shiftedReverse_jumps]
+  have hp := jumps_mod_two x
+  have hq := jumps_mod_two z
+  have hL : shiftedReverse (p+1) a x (Fin.last p)=x 0+a := by
+    change x (Fin.last p).rev+a=x 0+a
+    rw [Fin.rev_last]
+  have hR : shiftedReverse (q+1) b z 0=z (Fin.last q)+b := by
+    change z (0 : Fin (q+1)).rev+b=z (Fin.last q)+b
+    rw [Fin.rev_zero]
+  rw [hL,hR]
+  by_cases hs : jumps x+jumps z=k
+  · generalize x 0 = u at *
+    generalize x (Fin.last p) = v at *
+    generalize z 0 = w at *
+    generalize z (Fin.last q) = t at *
+    fin_cases u <;> fin_cases v <;> fin_cases w <;> fin_cases t <;>
+      fin_cases a <;> fin_cases b <;> simp_all <;> omega
+  · split_ifs <;> omega
+
+/-- For odd cutoff, reversing each nonempty constant block separately and
+then adding the centre preserves the path cutoff and the distance. -/
+private theorem outsideBall_two_blocks_odd {p q k d : ℕ} (hk : k%2=1) (a b : Fin 2) (hab : a≠b) :
+    outsideBall ((p+1)+(q+1)) k d
+      (Fin.append (fun _ : Fin (p+1) => a) (fun _ : Fin (q+1) => b)) =
+    outsideBall ((p+1)+(q+1)) k d (fun _=>0) := by
+  let A := appendChoice (p+1) (q+1)
+  let R := (Equiv.prodCongr (shiftedReverse (p+1) a) (shiftedReverse (q+1) b))
+  let E := A.symm.trans (R.trans A)
+  symm
+  unfold outsideBall
+  apply card_equiv E
+  intro x
+  have hE := A.apply_symm_apply x
+  let u := (A.symm x).1
+  let v := (A.symm x).2
+  have hx : x=Fin.append u v := hE.symm
+  have hx' : E x=Fin.append (shiftedReverse (p+1) a u) (shiftedReverse (q+1) b v) := rfl
+  simp only [mem_filter,mem_univ,true_and]
+  have h0 : (fun _ : Fin (p+1+(q+1))=> (0 : Fin 2)) =
+      Fin.append (fun _ : Fin (p+1)=>0) (fun _ : Fin (q+1)=>0) := by
+    funext i
+    refine Fin.addCases (fun t=>?_) (fun t=>?_) i <;> simp
+  conv_lhs => rw [hx,h0]
+  rw [hx',hamming_append,hamming_append,shiftedReverse_distance,shiftedReverse_distance]
+  exact and_congr_right (fun _=>block_reflection_cutoff hk a b hab u v)
+
+end RunCounts.Deletion
+end
+
+section
 open Finset OMA.S_mo_491521 RunCounts RunCounts.Deletion
 
 private theorem outside_complement {n k d : ℕ} (y : Fin n → Fin 2) :
@@ -10646,6 +10727,138 @@ private def cutWord {n m : ℕ} (y : Fin n → Fin 2) (a t : ℕ) (hn : m+t=n) :
   fun i => y ⟨i.val+(if i.val < a then 0 else t),by
     have := i.isLt
     split <;> omega⟩
+
+private def thresholdWord (n s : ℕ) (a b : Fin 2) : Word n :=
+  fun i => if i.val < s then a else b
+
+private theorem word_ext_along_edges {m : ℕ} (y z : Word (m+1)) (h₀ : y 0=z 0)
+    (hs : ∀ i : Fin m, y i.castSucc≠y i.succ ↔ z i.castSucc≠z i.succ) : y=z := by
+  have other (b c : Fin 2) (h : b≠c) : c=b+1 := by
+    fin_cases b <;> fin_cases c <;> simp_all
+  have all (j : ℕ) (hj : j < m+1) : y ⟨j,hj⟩=z ⟨j,hj⟩ := by
+    induction j with
+    | zero => exact h₀
+    | succ j ih =>
+        let i : Fin m := ⟨j,by omega⟩
+        have hp : y i.castSucc=z i.castSucc := ih (by omega)
+        change y i.succ=z i.succ
+        by_cases hy : y i.castSucc=y i.succ
+        · have hz : z i.castSucc=z i.succ := by
+            by_contra h
+            exact ((hs i).2 h) hy
+          exact hy.symm.trans (hp.trans hz)
+        · rw [other _ _ hy,other _ _ ((hs i).1 hy),hp]
+  funext i
+  exact all i.val i.isLt
+
+private theorem threshold_of_low_jumps {m : ℕ} (y : Word (m+1)) (hj : jumps y≤1) :
+    ∃ s : ℕ, ∃ a b : Fin 2, y=thresholdWord (m+1) s a b := by
+  by_cases h : (changeEdges y).Nonempty
+  · obtain ⟨i,hi⟩ := h
+    have hcard : (changeEdges y).card≤1 := by rwa [changeEdges_card]
+    refine ⟨i.val+1,y 0,y 0+1,?_⟩
+    apply word_ext_along_edges
+    · simp [thresholdWord]
+    · intro j
+      have hy : y j.castSucc≠y j.succ ↔ j=i := by
+        constructor
+        · intro he
+          exact card_le_one.mp hcard j (mem_filter.mpr ⟨mem_univ _,he⟩) i hi
+        · rintro rfl
+          exact (mem_filter.mp hi).2
+      rw [hy]
+      have hn : y 0≠y 0+1 := by generalize y 0 = b; fin_cases b <;> decide
+      simp only [thresholdWord,Fin.val_castSucc,Fin.val_succ]
+      split_ifs with hl hr hr
+      · refine iff_of_false (fun e => ?_) (fun e => e rfl)
+        have hval := congrArg Fin.val e
+        omega
+      · refine ⟨fun _ => hn,fun _ => Fin.ext (by omega)⟩
+      · omega
+      · refine iff_of_false (fun e => ?_) (fun e => e rfl)
+        have hval := congrArg Fin.val e
+        omega
+  · refine ⟨0,y 0,y 0,?_⟩
+    apply word_ext_along_edges
+    · simp [thresholdWord]
+    · intro j
+      have he : y j.castSucc=y j.succ := by
+        by_contra hn
+        exact h ⟨j,mem_filter.mpr ⟨mem_univ _,hn⟩⟩
+      simp [thresholdWord,he]
+
+private theorem outsideBall_constant {n k d : ℕ} (a : Fin 2) :
+    outsideBall n k d (fun _=>a)=outsideBall n k d (fun _=>1) := by
+  fin_cases a
+  · symm
+    simpa using outside_complement (k:=k) (d:=d) (fun _ : Fin n => (0 : Fin 2))
+  · rfl
+
+private theorem outsideBall_threshold_odd {n s k d : ℕ} (a b : Fin 2) (hk : k%2=1) :
+    outsideBall n k d (thresholdWord n s a b)=outsideBall n k d (fun _=>1) := by
+  by_cases hs : s=0
+  · subst s
+    have h : thresholdWord n 0 a b=fun _=>b := by
+      funext i
+      exact if_neg (by omega)
+    rw [h]
+    exact outsideBall_constant b
+  by_cases he : n ≤ s
+  · have h : thresholdWord n s a b=fun _=>a := by
+      funext i
+      exact if_pos (i.isLt.trans_le he)
+    rw [h]
+    exact outsideBall_constant a
+  by_cases hab : a=b
+  · subst b
+    have h : thresholdWord n s a a = fun _=>a := by
+      funext i
+      unfold thresholdWord
+      split <;> rfl
+    rw [h]
+    exact outsideBall_constant a
+  obtain ⟨p,rfl⟩ : ∃ p,s=p+1 := ⟨s-1,by omega⟩
+  obtain ⟨q,hn⟩ : ∃ q,n=(p+1)+(q+1) := ⟨n-(p+1)-1,by omega⟩
+  subst n
+  have hp : thresholdWord (p+1+(q+1)) (p+1) a b =
+      Fin.append (fun _ : Fin (p+1)=>a) (fun _ : Fin (q+1)=>b) := by
+    funext i
+    induction i using Fin.addCases with
+    | left j => simp [thresholdWord,j.isLt]
+    | right j =>
+        rw [Fin.append_right]
+        exact if_neg (by simp only [Fin.val_natAdd]; omega)
+  rw [hp,outsideBall_two_blocks_odd hk a b hab]
+  exact outsideBall_constant (n:=p+1+(q+1)) (k:=k) (d:=d) 0
+
+private theorem cut_threshold {n m t i s : ℕ} (a b : Fin 2) (h : m+t=n) :
+    cutWord (thresholdWord n s a b) i t h =
+      thresholdWord m (if s ≤ i then s else max i (s-t)) a b := by
+  funext j
+  change (if j.val+(if j.val < i then 0 else t) < s then a else b) =
+    (if j.val < (if s ≤ i then s else max i (s-t)) then a else b)
+  apply if_congr _ rfl rfl
+  by_cases hji : j.val < i <;> by_cases hsi : s ≤ i <;>
+    simp only [hji,hsi,if_true,if_false,Nat.add_zero] <;> omega
+
+private theorem r5_h1_low_jumps {n d : ℕ} (hd : 3≤d) (hn : 2*d+2 < n)
+    (y : Word n) (hj : jumps y≤1)
+    (hf : ∃ i j : Fin n, j.val=i.val+1 ∧ y i=y j) :
+    ∃ (u : Word (n-1)) (v : Word (n-2)),
+       outsideBall (n-1) (2*d-3) d u + outsideBall (n-2) (2*(d-1)-3) (d-1) v +
+          outsideBall n (2*d-3) d (fun _=>1) ≤
+       outsideBall n (2*d-3) d y + outsideBall (n-1) (2*d-3) d (fun _=>1) +
+          outsideBall (n-2) (2*(d-1)-3) (d-1) (fun _=>1) := by
+  obtain ⟨m,rfl⟩ : ∃ m,n=m+1 := ⟨n-1,by omega⟩
+  obtain ⟨s,a,b,hy⟩ := threshold_of_low_jumps y hj
+  obtain ⟨i,j,hij,he⟩ := hf
+  have hi : i.val+1 < m+1 := by have := j.isLt; omega
+  have hk : (2*d-3)%2=1 := by omega
+  have hk' : (2*(d-1)-3)%2=1 := by omega
+  refine ⟨cutWord y i.val 1 (by omega),cutWord y i.val 2 (by omega),?_⟩
+  rw [hy,cut_threshold,cut_threshold,outsideBall_threshold_odd a b hk,
+    outsideBall_threshold_odd a b hk',outsideBall_threshold_odd a b hk]
+  omega
 
 private theorem extend_pair {p q k k' d : ℕ}
     (y : Fin ((p+1)+2+(q+1)) → Fin 2)
@@ -11294,6 +11507,7 @@ def H1 : Prop :=
       (4*d-8 ≤ jumps v ∨ (4 ≤ d ∧ 4*d-10 ≤ jumps v ∧ z ⟨p,by omega⟩=z ⟨p+3,by omega⟩) ∨ (d=3 ∧ z ⟨p,by omega⟩=z ⟨p+3,by omega⟩ ∧
         (jumps v=3 ∨ (jumps v=2 ∧ ∀ i : Fin (p+1+q), v i.castSucc≠v i.succ → i.val=0 ∨ i.val+1=p+1+q)))))) →
     (∃ i j : Fin n, j.val = i.val+1 ∧ y i=y j) →
+    2 ≤ jumps y →
     ∃ i j : Fin n, j.val = i.val+1 ∧ y i = y j ∧
     ∃ u : Fin (n-1) → Fin 2, ∃ v : Fin (n-2) → Fin 2,
       (∀ a : Fin (n-1), ∃ b : Fin n,
@@ -11457,9 +11671,14 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_491521.main := by
                     rintro ⟨p,q,e,hpair,h | ⟨h,he⟩⟩
                     · exact hin ⟨p,q,e,hpair,Or.inl h⟩
                     · exact hin ⟨p,q,e,hpair,Or.inr (Or.inl ⟨h4,h,he⟩)⟩) hf
-              obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hJ hl hleft hin hf
-              refine ⟨u,v,?_⟩
-              rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+              by_cases hLow : 2 ≤ jumps y
+              · obtain ⟨_,_,_,_,u,v,_,_,h⟩ := diagonal n d h4 hn' y hJ hl hleft hin hf hLow
+                refine ⟨u,v,?_⟩
+                rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
+              · obtain ⟨u,v,h⟩ :=
+                  R5Endpoint.InteriorTransfer.r5_h1_low_jumps (by omega) hn' y (by omega) hf
+                refine ⟨u,v,?_⟩
+                rwa [hdiag,show (2*d-3)-2=2*(d-1)-3 by omega]
       · have hn' : 2*d+1<n := by omega
         by_cases hl : y ⟨n-2,by omega⟩ = y ⟨n-1,by omega⟩ ∧
       (let v : Fin (n-2) → Fin 2 := fun a=>y ⟨a.val,by have := a.isLt; omega⟩
