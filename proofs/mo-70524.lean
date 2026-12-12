@@ -211,7 +211,7 @@ private lemma local_bound {k n d r : ℕ} (hn : 0 < n)
   have norm : ∑ j, S j ^ 2 ≤ c * (c * (M-d) + d) := by
     simp only [S, sq, sum_mul, mul_sum]
     rw [sum_comm]
-    rw [show c * (c * (M-d) + d) = ∑ _x ∈ C, (c * (M-d) + d) by simp [c, nsmul_eq_mul]]
+    rw [show c * (c * (M-d) + d) = ∑ _x ∈ C, (c * (M-d) + d) by simp only [sum_const, nsmul_eq_mul, c]]
     apply sum_le_sum
     intro x hx
     rw [sum_comm]
