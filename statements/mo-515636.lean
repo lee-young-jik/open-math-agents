@@ -6,7 +6,7 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
 /-!
-# Faster bracketing on a recurring workload
+# Faster bracketing with fresh and recurring inputs
 
 Source: https://mathoverflow.net/questions/515636
 Credit: @lee-young-jik
@@ -17,7 +17,15 @@ mean on a stream drawn in any order from a finite workload, counting the initial
 training calls too. No case identifiers, derivatives or supplied roots are used.
 The result concerns evaluation counts, not wall time or dominance on fresh inputs.
 
-The solver indexes old brackets by the interval and three samples. It rechecks
+A separate single-input method uses no history. Four projected fixed-chord
+steps start at the left endpoint. Two endpoint samples, three new internal
+samples (first step reuses the left value), and two final checks cost seven.
+A failed check adds 40 bisections reusing the original endpoints. For monotone
+functions whose chord map contracts by a factor at most 1/2048, the check
+always succeeds. The resulting mixed-batch bound permits all inputs to be
+different. No assumption that the linked data meet this condition is made.
+
+The recurring solver indexes old brackets by the interval and three samples. It rechecks
 both ends of each proposed interval. A miss costs d additional midpoint queries
 and inserts the new interval. K counts cases with the same key. The finite pool
 is used only to bound cost, never as solver input. For a pool with distinct keys
@@ -91,7 +99,45 @@ noncomputable def bucket (P : Finset Task) (p : Task) : ℕ := by
 noncomputable def budget (P : Finset Task) (xs : List Task) : ℕ :=
   (xs.map fun p => 3 + 2 * bucket P p).sum
 
+noncomputable def clip (p : Task) (x : ℝ) : ℝ :=
+  max p.dom.1 (min p.dom.2 x)
+
+noncomputable def chord (p : Task) (x : ℝ) : ℝ :=
+  x - p.f x * (p.dom.2 - p.dom.1) / (p.f p.dom.2 - p.f p.dom.1)
+
+noncomputable def iterateChord (p : Task) : ℕ → ℝ
+  | 0 => p.dom.1
+  | n+1 => clip p (chord p (iterateChord p n))
+
+noncomputable def guess (p : Task) : Box :=
+  let r := (p.dom.2 - p.dom.1) / 2^41
+  (max p.dom.1 (iterateChord p 4 - r), min p.dom.2 (iterateChord p 4 + r))
+
+def regular (p : Task) : Prop :=
+  let I := Set.Icc p.dom.1 p.dom.2
+  (MonotoneOn p.f I ∨ AntitoneOn p.f I) ∧
+  ∀ x ∈ I, ∀ y ∈ I, |chord p x - chord p y| ≤ |x-y| / 2048
+
+noncomputable def single (p : Task) : Box × ℕ := by
+  classical
+  exact if fits p 40 (guess p) then (guess p, 7) else (bisect p 40, 47)
+
+noncomputable def expense (xs : List Task) : ℕ :=
+  (xs.map fun p => (single p).2).sum
+
+noncomputable def exceptions (xs : List Task) : ℕ := by
+  classical
+  exact (xs.map fun p => if regular p then 0 else 1).sum
+
 theorem main :
+    (∀ p : Task, valid p →
+      fits p 40 (single p).1 ∧
+      (∃ x ∈ Set.Icc (single p).1.1 (single p).1.2, p.f x = 0) ∧
+      (regular p → (single p).2 = 7)) ∧
+    (∀ xs : List Task, (∀ p ∈ xs, valid p) →
+      expense xs ≤ 7 * xs.length + 40 * exceptions xs) ∧
+    (∀ xs : List Task, (∀ p ∈ xs, valid p) → xs.length = 223 →
+      exceptions xs ≤ 9 → 5 * expense xs < 4 * 2451) ∧
     (∀ (d : ℕ) (t : Table) (p : Task), valid p →
       fits p d (solve d t p).1 ∧
       ∃ x ∈ Set.Icc (solve d t p).1.1 (solve d t p).1.2, p.f x = 0) ∧

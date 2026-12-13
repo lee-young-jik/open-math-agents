@@ -143,8 +143,89 @@ private lemma cold (P : Finset Task) (d : ℕ) (xs : List Task)
   have g : inv P d (fun _ => []) := fun q => by simp [eq]
   simpa only [eq] using total P d xs _ mem g
 
+private lemma inside (p : Task) (hp : valid p) (z : ℝ)
+    (hz : z ∈ Set.Icc p.dom.1 p.dom.2) (fz : p.f z = 0) (h : regular p) (n : ℕ) :
+    iterateChord p n ∈ Set.Icc p.dom.1 p.dom.2 ∧
+    |iterateChord p n - z| ≤ (p.dom.2 - p.dom.1) / 2048^n := by
+  obtain ⟨a,b⟩ := hz
+  induction n with
+  | zero =>
+    simp only [iterateChord,pow_zero,div_one]
+    exact ⟨⟨le_rfl,hp.1⟩, abs_le.mpr ⟨by linarith,by linarith⟩⟩
+  | succ n ih =>
+    have e := h.2 _ ih.1 z ⟨a,b⟩
+    have fix : chord p z = z := by simp [chord,fz]
+    rw [fix] at e
+    have w := abs_le.mp (e.trans (div_le_div_of_nonneg_right ih.2 (by norm_num)))
+    rw [iterateChord, pow_succ, div_mul_eq_div_div]
+    unfold clip
+    constructor
+    · exact ⟨le_max_left ..,max_le hp.1 (min_le_left ..)⟩
+    · have pos := (abs_nonneg _).trans (e.trans (div_le_div_of_nonneg_right ih.2 (by norm_num)))
+      apply abs_le.mpr
+      constructor
+      · apply le_sub_iff_add_le.mpr
+        exact le_max_of_le_right (le_min (by linarith) (by linarith))
+      · apply sub_le_iff_le_add.mpr
+        exact max_le (by linarith) (min_le_of_right_le (by linarith))
+
+private lemma quick (p : Task) (hp : valid p) (h : regular p) :
+    fits p 40 (guess p) := by
+  obtain ⟨z,hz,fz⟩ := hasRoot p hp _ 0 (bracketOK p hp 0)
+  change z ∈ Set.Icc p.dom.1 p.dom.2 at hz
+  have v := abs_le.mp (inside p hp z hz fz h 4).2
+  have a := hz.1
+  have b := hz.2
+  have l : (guess p).1 ≤ z := by
+    apply max_le a
+    linarith
+  have r : z ≤ (guess p).2 := by
+    apply le_min b
+    linarith
+  have u : p.dom.1 ≤ (guess p).1 := le_max_left ..
+  have w : (guess p).2 ≤ p.dom.2 := min_le_left ..
+  refine ⟨u,l.trans r,w,?_,?_⟩
+  · have i : iterateChord p 4 - (p.dom.2 - p.dom.1) / 2^41 ≤ (guess p).1 :=
+      le_max_right ..
+    have j : (guess p).2 ≤ iterateChord p 4 + (p.dom.2 - p.dom.1) / 2^41 :=
+      min_le_right ..
+    linarith
+  · have li : (guess p).1 ∈ Set.Icc p.dom.1 p.dom.2 := ⟨u,l.trans b⟩
+    have ri : (guess p).2 ∈ Set.Icc p.dom.1 p.dom.2 := ⟨a.trans r,w⟩
+    rcases h.1 with m | m
+    · exact Or.inl ⟨(m li hz l).trans fz.le,fz.ge.trans (m hz ri r)⟩
+    · exact Or.inr ⟨(m hz ri r).trans fz.le,fz.ge.trans (m li hz l)⟩
+
+private lemma price (xs : List OMA.S_mo_515636.Task) (h : ∀ p ∈ xs, valid p) :
+    expense xs ≤ 7 * xs.length + 40 * exceptions xs := by
+  classical
+  induction xs with
+  | nil => simp [expense,exceptions]
+  | cons p xs ih =>
+    have t := ih (fun q hq => h q (List.mem_cons_of_mem _ hq))
+    have a := h p (List.mem_cons_self ..)
+    simp only [expense,exceptions,List.map_cons,List.sum_cons,List.length_cons] at t ⊢
+    by_cases g : regular p
+    · rw [if_pos g,single,if_pos (quick p a g)]
+      dsimp
+      omega
+    · rw [if_neg g,single]
+      split <;> dsimp <;> omega
+
 theorem OMA.solution : type_of% @OMA.S_mo_515636.main := by
-  refine ⟨?_,cold,?_,?_⟩
+  refine ⟨?_,price,?_,?_,cold,?_,?_⟩
+  · intro p hp
+    have v : fits p 40 (single p).1 := by
+      unfold single
+      split
+      · assumption
+      · exact bracketOK p hp 40
+    refine ⟨v,hasRoot p hp _ 40 v,?_⟩
+    intro g
+    rw [single,if_pos (quick p hp g)]
+  · intro xs h len cap
+    have v := price xs h
+    omega
   · intro d t p hp
     suffices h : fits p d (solve d t p).1 from ⟨h,hasRoot p hp _ d h⟩
     unfold solve
